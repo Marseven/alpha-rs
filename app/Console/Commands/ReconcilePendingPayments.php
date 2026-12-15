@@ -24,6 +24,9 @@ final class ReconcilePendingPayments extends Command
     /** A mobile money payment still unconfirmed after this is dead. */
     private const EXPIRY_HOURS = 24;
 
+    /** Stop starting new inquiries after this, so a slow PVit cannot pile up runs. */
+    private const TIME_BUDGET_SECONDS = 240;
+
     protected $signature = 'payments:reconcile {--limit=50 : Maximum number of payments checked in one run}';
 
     protected $description = 'Settle or expire pending payments whose PVit webhook did not arrive';
@@ -32,8 +35,14 @@ final class ReconcilePendingPayments extends Command
     {
         $pending = $payments->pendingToReconcile(now()->subMinutes(self::GRACE_MINUTES), max(1, (int) $this->option('limit')));
         $counts = [];
+        $deadline = now()->addSeconds(self::TIME_BUDGET_SECONDS);
 
         foreach ($pending as $payment) {
+            if (now()->gte($deadline)) {
+                $counts['deferred'] = $pending->count() - array_sum($counts);
+                break;
+            }
+
             $label = $settlement->settle($payment->reference)->value;
 
             if ($label === SettlementOutcome::NotConfirmed->value

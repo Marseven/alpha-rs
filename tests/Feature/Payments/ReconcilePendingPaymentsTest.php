@@ -113,6 +113,7 @@ class ReconcilePendingPaymentsTest extends TestCase
         $this->assertNotNull($event, 'payments:reconcile must be scheduled.');
         $this->assertSame('*/5 * * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
+        $this->assertSame(10, $event->expiresAt, 'A killed run must not block reconciliation for a day.');
     }
 
     public function test_profile_page_no_longer_deletes_pending_payments(): void
@@ -125,5 +126,27 @@ class ReconcilePendingPaymentsTest extends TestCase
         $this->actingAs($owner)->get('/profil')->assertOk();
 
         $this->assertNotNull(Payment::find($payment->id));
+    }
+
+    /** Security review: a slow PVit must not keep one run going for ever. */
+    public function test_a_run_stops_when_its_time_budget_is_spent(): void
+    {
+        foreach (['RSSLOW1', 'RSSLOW2', 'RSSLOW3'] as $reference) {
+            $this->pendingPayment($reference, 10);
+        }
+        $statusCalls = 0;
+        Http::fake(function (Request $request) use (&$statusCalls) {
+            if (str_contains($request->url(), '/renew-secret')) {
+                return $this->secretResponse();
+            }
+            $statusCalls++;
+            $this->travel(3)->minutes(); // each inquiry is slow
+
+            return $this->statusResponse('PENDING', 50000, $request['transactionId']);
+        });
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertSame(2, $statusCalls);
     }
 }
