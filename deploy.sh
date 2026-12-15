@@ -58,11 +58,12 @@ php artisan view:cache || true
 # route:cache volontairement omis (routes en closure non sérialisables).
 
 # Garde-fou : la config est mise en cache ci-dessus, donc Laravel ne relit plus
-# le .env au runtime. Si les clés Singpay ont été ajoutées au .env APRÈS un
-# précédent config:cache, elles manquaient et le paiement échouait silencieusement
-# ("missing configuration"). On vérifie ici qu'elles sont bien chargées.
-line "Vérification — config de paiement Singpay"
-php artisan tinker --execute='$m=array_filter(["client_id","client_secret","wallet_id"], fn($k)=>empty(config("services.singpay.".$k))); echo empty($m) ? "    Singpay: cles chargees OK" : "    /!\ Singpay: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
+# le .env au runtime. Si des clés PVit ont été ajoutées au .env APRÈS un
+# précédent config:cache, elles manqueraient et le paiement échouerait
+# ("PVit configuration missing"). On vérifie ici qu'elles sont bien chargées
+# (noms des clés seulement, jamais leurs valeurs).
+line "Vérification — config de paiement PVit"
+php artisan tinker --execute='$m=array_filter(["base_url","account_code","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","success_url_code","failure_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
 
 line "Terminé"
 php artisan --version

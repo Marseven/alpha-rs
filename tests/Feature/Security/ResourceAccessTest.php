@@ -56,7 +56,7 @@ class ResourceAccessTest extends TestCase
         $quote = $this->makeQuote($owner);
 
         $this->actingAs($attacker)
-            ->get('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id)
             ->assertForbidden();
 
         Http::assertNothingSent();

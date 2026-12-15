@@ -12,12 +12,16 @@ vivent dans `.env` (voir `.env.example` pour la liste).
 
 ### Procédure de rotation (à exécuter)
 
-1. **Singpay** : régénérer `client_id` / `client_secret` et vérifier le wallet
-   et le compte de disbursement côté tableau de bord Singpay. Mettre les
-   nouvelles valeurs dans `.env` (`SINGPAY_*`).
-2. **E-Billing (CGI)** : régénérer `username` / `shared_key` (`EBILLING_*`).
-3. **Webhook** : définir un `PAYMENT_WEBHOOK_SECRET` fort (32+ octets aléatoires)
-   et le partager avec le PSP pour la signature des notifications.
+1. **Singpay** (inactif depuis le passage à PVit) : révoquer `client_id` /
+   `client_secret` côté tableau de bord Singpay et vérifier le wallet et le
+   compte de disbursement. Retirer les `SINGPAY_*` du `.env` de production.
+2. **E-Billing (CGI)** (retiré) : révoquer `username` / `shared_key` et retirer
+   les `EBILLING_*` ainsi que les anciens alias `SERVER_URL`, `POST_URL`,
+   `USER_NAME`, `SHARED_KEY` du `.env` de production.
+3. **PVit** : choisir un `PVIT_SECRET_PASSWORD` fort dans l'espace marchand et
+   générer un `PVIT_WEBHOOK_TOKEN` aléatoire (32 octets, par exemple
+   `php -r 'echo bin2hex(random_bytes(32));'`). Retirer `PAYMENT_WEBHOOK_SECRET`
+   et `PAYMENT_REQUIRE_PROVIDER_INQUIRY`, devenus inutiles.
 4. **Purge de l'historique Git** : les dumps SQL et secrets restent récupérables
    via l'historique. Purger avec `git filter-repo` (ou BFG) puis forcer la
    réécriture côté remote, après coordination avec l'équipe :
@@ -32,20 +36,34 @@ vivent dans `.env` (voir `.env.example` pour la liste).
 
 ## Webhooks de paiement
 
-Les routes `/notify/singpay` et `/notify/ebilling` exigent une signature
-**HMAC-SHA256** valide (`PaymentWebhookVerifier`, en *fail-closed*). Le montant
-attendu est calculé côté serveur ; le montant du payload doit correspondre et ne
-peut jamais l'écraser. Seule la transition `PENDING → PAID` est permise
-(idempotente sur rejeu).
+PVit est l'agrégateur unique ; ses notifications **ne sont pas signées**. Le
+modèle de confiance est donc le suivant :
 
-En complément, une **vérification serveur-à-serveur (inquiry)** peut être exigée
-via `PAYMENT_REQUIRE_PROVIDER_INQUIRY=true` : le webhook n'est validé qu'après
-confirmation du statut **et** du montant par le PSP (`SingpayProvider` /
-`EbillingProvider`), en *fail-closed* si l'inquiry n'est pas configurée.
+- `POST /notify/pvit/{jeton}` : le jeton aléatoire (`PVIT_WEBHOOK_TOKEN`) est
+  comparé en temps constant ; un jeton faux ou absent répond 404 sans aucun appel
+  sortant. Route limitée à 60 requêtes/min, hors CSRF.
+- Le contenu de la notification ne sert qu'à savoir **quel** paiement vérifier.
+  Statut, référence et montant viennent toujours de l'**API Statut de PVit**
+  (serveur à serveur, `X-Secret`), en *fail-closed* : sans confirmation, le
+  paiement reste en attente.
+- Le montant attendu est calculé côté serveur (`PaymentAmountResolver`). Seules
+  les transitions `PENDING → PAID` et `PENDING → REFUSED` sont permises, sous
+  verrou de ligne, idempotentes sur rejeu (`PaymentSettlementService`).
+- La page de retour `/paiement/retour` est en **lecture seule** : elle n'affiche
+  que les paiements du client connecté et ne modifie jamais un état (correctif
+  C3 de l'audit du 2026-12-15).
+- `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
+  attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
+  si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
+  confirme ensuite est tout de même crédité.
+- Un devis ou dossier déjà payé ou traité n'est jamais refacturé ni ramené à
+  « payé » ; l'initiation est verrouillée par dossier contre le double clic.
+- La clé `X-Secret` (valable 1 h) est mise en cache **chiffrée** et n'apparaît
+  jamais dans les logs ; le mot de passe de rotation est envoyé dans le corps de
+  la requête, jamais dans l'URL.
 
-**Résiduel :** aligner l'en-tête/le schéma de signature (`X-Webhook-Signature`)
-et confirmer les endpoints d'inquiry réels (`SINGPAY_INQUIRY_URL`,
-`EBILLING_INQUIRY_URL`) + le format de réponse avec les PSP.
+Singpay est **inactif** (code conservé, aucune route, liaison ni appel) et
+E-Billing a été **retiré**.
 
 ## Contrôle d'accès
 

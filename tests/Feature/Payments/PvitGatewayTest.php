@@ -1,0 +1,328 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Payments;
+
+use App\Enums\PaymentStatus;
+use App\Models\Payment;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\Security\CreatesDomainData;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * Charge initiation through a PVit hosted payment link (service WEB): the
+ * client is redirected to PVit, the amount is resolved server-side and a
+ * single PENDING payment is stored once PVit accepted the request.
+ */
+class PvitGatewayTest extends TestCase
+{
+    use \Illuminate\Foundation\Testing\RefreshDatabase, CreatesDomainData, ConfiguresPvit;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configurePvit();
+    }
+
+    private function fakeHappyPath(): void
+    {
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => $this->linkResponse(),
+        ]);
+    }
+
+    public function test_quote_payment_redirects_to_the_pvit_checkout(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner); // service price 50 000
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect('https://checkout.mypvit.pro/PAY1');
+
+        $payment = Payment::where('quote_id', $quote->id)->sole();
+        $this->assertSame(PaymentStatus::Pending->value, (int) $payment->status);
+        $this->assertEquals(50000, $payment->amount);
+        $this->assertEquals($owner->id, $payment->customer_id);
+        $this->assertMatchesRegularExpression('/^RS[A-Z0-9]{14}$/', $payment->reference);
+    }
+
+    public function test_link_request_follows_the_pvit_contract(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+        $reference = Payment::where('quote_id', $quote->id)->value('reference');
+
+        Http::assertSent(function (Request $request) use ($reference) {
+            return $request->url() === 'https://api.pvit.test/LINKCODE/link'
+                && $request->method() === 'POST'
+                && $request->header('X-Secret') === [$this->pvitSecret]
+                && $request['amount'] === 50000
+                && $request['reference'] === $reference
+                && $request['service'] === 'WEB'
+                && $request['transaction_type'] === 'PAYMENT'
+                && $request['merchant_operation_account_code'] === 'ACC_TEST'
+                && $request['callback_url_code'] === 'CALLBACK1'
+                && $request['success_redirection_url_code'] === 'SUCCESS1'
+                && $request['failed_redirection_url_code'] === 'FAILURE1'
+                && $request['owner_charge'] === 'CUSTOMER'
+                && $request['owner_charge_operator'] === 'CUSTOMER';
+        });
+    }
+
+    public function test_secret_is_renewed_with_a_form_body_and_cached(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+
+        $renewals = Http::recorded(fn (Request $r) => str_contains($r->url(), '/renew-secret'));
+        $this->assertCount(1, $renewals, 'The 1-hour secret must be reused, not renewed per call.');
+        [$request] = $renewals->first();
+        $this->assertSame('https://api.pvit.test/v2/SECRETCODE/renew-secret', $request->url(), 'No password in the URL.');
+        $this->assertTrue($request->isForm());
+        $this->assertSame('ACC_TEST', $request['operationAccountCode']);
+        $this->assertSame('rotation-password', $request['password']);
+    }
+
+    public function test_an_expired_secret_is_renewed_once_and_the_call_retried(): void
+    {
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::sequence()
+                ->push(['message' => 'Unauthorized'], 401)
+                ->push(['url' => 'https://checkout.mypvit.pro/PAY2', 'status' => 'SUCCESS', 'statusCode' => 200]),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertRedirect('https://checkout.mypvit.pro/PAY2');
+
+        $this->assertCount(2, Http::recorded(fn (Request $r) => str_contains($r->url(), '/renew-secret')));
+    }
+
+    public function test_an_error_payload_is_not_a_success(): void
+    {
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::response(['status' => 'FAILED', 'statusCode' => 400, 'message' => 'Invalid operator'], 400),
+        ]);
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $this->actingAs($owner)
+            ->from('/quote/payment/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect('/quote/payment/' . $quote->id)
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_a_success_without_checkout_url_is_not_a_success(): void
+    {
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::response(['status' => 'SUCCESS', 'statusCode' => 200]),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_missing_configuration_aborts_before_calling_pvit(): void
+    {
+        Http::fake();
+        config(['services.pvit.url_code_link' => null, 'services.pvit.secret_password' => null]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_a_network_failure_is_reported_without_a_500(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('Connection refused'));
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_a_double_click_reuses_the_pending_payment_and_its_link(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id)->assertRedirect('https://checkout.mypvit.pro/PAY1');
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id)->assertRedirect('https://checkout.mypvit.pro/PAY1');
+
+        $this->assertSame(1, Payment::where('quote_id', $quote->id)->count());
+        $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), '/link')));
+    }
+
+    public function test_folder_payment_charges_service_price_plus_folder_price(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $folder = $this->makeFolder($owner); // service price 50 000
+        $folder->price = 2500;
+        $folder->save();
+
+        $this->actingAs($owner)
+            ->post('/folder/pay/' . $folder->id)
+            ->assertRedirect('https://checkout.mypvit.pro/PAY1');
+
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/link') && $r['amount'] === 52500);
+        $this->assertEquals(52500, Payment::where('folder_id', $folder->id)->value('amount'));
+    }
+
+    public function test_nothing_is_sent_to_pvit_when_there_is_no_amount_to_charge(): void
+    {
+        Http::fake();
+        $service = $this->makeService();
+        $service->price = '0';
+        $service->save();
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner, $service)->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+    }
+
+    public function test_a_client_cannot_pay_someone_elses_quote(): void
+    {
+        Http::fake();
+        $quote = $this->makeQuote($this->makeUser());
+
+        $this->actingAs($this->makeUser())
+            ->post('/quote/pay/' . $quote->id)
+            ->assertForbidden();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_payment_cannot_be_started_by_a_get_request(): void
+    {
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->get('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertMethodNotAllowed();
+    }
+
+    public function test_secrets_never_reach_the_logs(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+            $logged[] = $e->message . ' ' . json_encode($e->context);
+        });
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::response(['status' => 'FAILED'], 400),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+
+        $this->assertNotEmpty($logged, 'The attempt must be traced.');
+        $all = implode("\n", $logged);
+        $this->assertStringNotContainsString($this->pvitSecret, $all);
+        $this->assertStringNotContainsString('rotation-password', $all);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function settledQuoteStatuses(): array
+    {
+        return ['paid' => [5], 'processed' => [6]];
+    }
+
+    /** Security review: a settled quote must not be charged (and regressed) again. */
+    #[DataProvider('settledQuoteStatuses')]
+    public function test_a_settled_quote_is_not_charged_again(int $status): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+        $quote->status = $status;
+        $quote->save();
+
+        $this->actingAs($owner)
+            ->from('/quote/payment/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect('/quote/payment/' . $quote->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+    }
+
+    /** Security review: two simultaneous clicks must not open two charges. */
+    public function test_a_concurrent_click_does_not_open_a_second_charge(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+        $inFlight = Cache::lock('payment:init:quote:' . $quote->id, 30);
+        $this->assertTrue($inFlight->get());
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+        $inFlight->release();
+    }
+
+    /** Security review: PVit error bodies may echo the payer's number. */
+    public function test_a_phone_number_in_a_pvit_error_is_not_logged(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+            $logged[] = $e->message . ' ' . json_encode($e->context);
+        });
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::response(['status' => 'FAILED', 'message' => 'Account 074123456 is blocked'], 422),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+
+        $all = implode("\n", $logged);
+        $this->assertStringContainsString('HTTP 422', $all);
+        $this->assertStringNotContainsString('074123456', $all);
+    }
+}

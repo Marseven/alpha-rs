@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Payments\PaymentGateway;
 use App\Models\Country;
 use Illuminate\Http\Request;
 use App\Models\Quote;
@@ -238,11 +239,15 @@ class QuoteController extends Controller
         return redirect('/quote/payment/' . $quote->id);
     }
 
-    public function pay(Quote $quote)
+    public function pay(Quote $quote, PaymentGateway $gateway)
     {
         $this->authorize('pay', $quote);
 
-        return PaymentController::singpay('quote', $quote);
+        $result = $gateway->initiate('quote', $quote);
+
+        return $result->ok
+            ? redirect()->away($result->link)
+            : back()->with('error', "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.");
     }
 
     public function payment(Quote $quote)

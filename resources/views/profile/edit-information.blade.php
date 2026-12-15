@@ -3,6 +3,8 @@
 
 @section('title', 'Modifier mes informations')
 @section('page_title', 'Modifier mes informations')
+{{-- « Enregistrer » is this page's red action: the top-bar CTA turns blue. --}}
+@section('page_primary_action', 'true')
 
 @section('content')
     <div class="mx-auto max-w-3xl">

@@ -10,6 +10,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
+ * INACTIVE — Singpay was replaced by PVit (single aggregator, 2026-12). This
+ * class is kept for a possible reactivation but nothing binds, routes to or
+ * calls it (LegacyGatewaysTest guards that). To reactivate: uncomment the
+ * `singpay` block of config/services.php and .env.example, make this class
+ * implement PaymentGateway and bind it in AppServiceProvider, then expose a
+ * webhook on the model of PvitWebhookController with SingpayProvider.
+ *
  * Outbound Singpay charge initiation.
  *
  * Persists a PENDING payment with the server-resolved amount (so the webhook
@@ -147,7 +154,7 @@ class SingpayGateway
      */
     private function charge(string $type, $entity, string $reference, float $amount)
     {
-        $callback = url('/callback-singpay/' . $type . '/' . $entity->id . '/' . $reference);
+        $callback = route('payment.return', ['reference' => $reference]);
 
         return Http::withHeaders([
             'x-wallet' => config('services.singpay.wallet_id'),

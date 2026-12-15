@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Payments\PaymentGateway;
 use App\Mail\StatusMessage;
 use Illuminate\Http\Request;
 use App\Models\Folder;
@@ -119,11 +120,15 @@ class FolderController extends Controller
         }
     }
 
-    public function pay(Folder $folder)
+    public function pay(Folder $folder, PaymentGateway $gateway)
     {
         $this->authorize('pay', $folder);
 
-        return PaymentController::singpay('folder', $folder);
+        $result = $gateway->initiate('folder', $folder);
+
+        return $result->ok
+            ? redirect()->away($result->link)
+            : back()->with('error', "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.");
     }
 
     public function update(Request $request, Folder $folder)

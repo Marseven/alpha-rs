@@ -30,31 +30,44 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    'singpay' => [
-        'base_url' => env('SINGPAY_BASE_URL', 'https://gateway.singpay.ga/v1/ext'),
-        'inquiry_url' => env('SINGPAY_INQUIRY_URL'),
-        'client_id' => env('SINGPAY_CLIENT_ID'),
-        'client_secret' => env('SINGPAY_CLIENT_SECRET'),
-        'wallet_id' => env('SINGPAY_WALLET_ID'),
-        'disbursement_wallet_id' => env('SINGPAY_DISBURSEMENT_WALLET_ID'),
+    // Singpay — INACTIVE since the switch to PVit (Richard's decision, 2026-12):
+    // kept commented for a possible reactivation, see SingpayGateway's docblock.
+    // 'singpay' => [
+    //     'base_url' => env('SINGPAY_BASE_URL', 'https://gateway.singpay.ga/v1/ext'),
+    //     'inquiry_url' => env('SINGPAY_INQUIRY_URL'),
+    //     'client_id' => env('SINGPAY_CLIENT_ID'),
+    //     'client_secret' => env('SINGPAY_CLIENT_SECRET'),
+    //     'wallet_id' => env('SINGPAY_WALLET_ID'),
+    //     'disbursement_wallet_id' => env('SINGPAY_DISBURSEMENT_WALLET_ID'),
+    // ],
+
+    // PVit (My PVit, API v2 — docs.mypvit.pro): the single payment aggregator.
+    // Every value comes from the merchant dashboard (Accounts, APIs, Urls).
+    'pvit' => [
+        'base_url' => env('PVIT_BASE_URL', 'https://api.mypvit.pro'),
+        // Operation account (ACC_…) that receives the payments.
+        'account_code' => env('PVIT_ACCOUNT_CODE'),
+        // Password of the Renew Secret API; the X-Secret key it issues lives 1 h.
+        'secret_password' => env('PVIT_SECRET_PASSWORD'),
+        // Per-API URL codes.
+        'url_code_secret' => env('PVIT_URL_CODE_SECRET'),
+        'url_code_link' => env('PVIT_URL_CODE_LINK'),
+        'url_code_status' => env('PVIT_URL_CODE_STATUS'),
+        // Codes of the URLs declared in the dashboard: webhook, success, failure.
+        'callback_url_code' => env('PVIT_CALLBACK_URL_CODE'),
+        'success_url_code' => env('PVIT_SUCCESS_URL_CODE'),
+        'failure_url_code' => env('PVIT_FAILURE_URL_CODE'),
+        // Random secret embedded in the webhook URL (/notify/pvit/{token}).
+        'webhook_token' => env('PVIT_WEBHOOK_TOKEN'),
+        // Who bears the PVit and operator fees: CUSTOMER (decided) or MERCHANT.
+        'owner_charge' => env('PVIT_OWNER_CHARGE', 'CUSTOMER'),
     ],
 
-    'ebilling' => [
-        'base_url' => env('EBILLING_BASE_URL', env('SERVER_URL')),
-        'inquiry_url' => env('EBILLING_INQUIRY_URL'),
-        'post_url' => env('EBILLING_POST_URL', env('POST_URL')),
-        'username' => env('EBILLING_USERNAME', env('USER_NAME')),
-        'shared_key' => env('EBILLING_SHARED_KEY', env('SHARED_KEY')),
-    ],
-
-    // Shared secret used to authenticate incoming payment webhooks (HMAC).
+    // Payment amounts.
     'payment' => [
-        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
-        // Flat fee charged for a quote (devis) request, in FCFA.
+        // Fallback fee for a quote whose service has no price, in FCFA
+        // (PaymentAmountResolver charges the service price otherwise).
         'quote_amount' => (float) env('QUOTE_PAYMENT_AMOUNT', 50000),
-        // When true, settle a webhook only after a server-to-server inquiry
-        // confirms the transaction (do not trust the payload alone).
-        'require_provider_inquiry' => (bool) env('PAYMENT_REQUIRE_PROVIDER_INQUIRY', false),
     ],
 
 ];

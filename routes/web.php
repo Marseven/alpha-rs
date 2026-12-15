@@ -75,16 +75,14 @@ Route::get('/acces-devis/{quote}', [QuoteController::class, 'access'])
 //hospital
 Route::get('/list-hospitals', [HospitalController::class, 'index'])->name('list-hospitals');
 
-//ebilling — the user-facing callback requires an authenticated session and
-// only reflects state already confirmed by the signed webhook below.
-Route::get('/callback-ebilling/{type}/{entity}', [PaymentController::class, 'callback_ebilling'])->middleware('auth')->name('ebilling-payment');
-// Throttled: unauthenticated endpoint, must not be hammerable (signature
-// brute-force / DoS). Generous enough for legitimate PSP retries.
-Route::post('/notify/ebilling', [PaymentController::class, 'notify_ebilling'])->middleware('throttle:60,1')->name('notify-ebilling-payments');
+// Page the PSP sends the client back to: read-only, the confirmed webhook is
+// the only writer (audit C3).
+Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::class)->middleware('auth')->name('payment.return');
 
-//singpay
-Route::get('/callback-singpay/{type}/{entity}/{payment}', [PaymentController::class, 'callback_singpay'])->middleware('auth')->name('singpay');
-Route::post('/notify/singpay', [PaymentController::class, 'notify_singpay'])->middleware('throttle:60,1')->name('notify-singpay');
+// PVit status notification (unsigned by PVit: token in the URL, then a
+// server-to-server status inquiry). Throttled: public endpoint.
+Route::post('/notify/pvit/{token}', \App\Http\Controllers\PvitWebhookController::class)->middleware('throttle:60,1')->name('notify-pvit');
+
 
 
 //simulator
@@ -180,9 +178,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/folder', [FolderController::class, 'create']);
     Route::get('/list-folder', [FolderController::class, 'index'])->name('list-folder');
     Route::post('/folder/quote/{quote}', [FolderController::class, 'quote']);
-    Route::post('/folder/pay/{folder}', [FolderController::class, 'pay']);
+    // Starting a charge calls the PSP: POST + CSRF and throttled.
+    Route::post('/folder/pay/{folder}', [FolderController::class, 'pay'])->middleware('throttle:5,1');
 
-    Route::get('/quote/pay/{quote}', [QuoteController::class, 'pay']);
+    Route::post('/quote/pay/{quote}', [QuoteController::class, 'pay'])->middleware('throttle:5,1');
     Route::get('/quote/payment/{quote}', [QuoteController::class, 'payment']);
 
     //secure document downloads (auth + policy + field whitelist)
