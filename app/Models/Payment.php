@@ -29,4 +29,9 @@ class Payment extends Model
     	return $this->belongsTo(Folder::class, 'folder_id');
     }
 
+    public function quote()
+    {
+        return $this->belongsTo(Quote::class, 'quote_id');
+    }
+
 }

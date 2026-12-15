@@ -66,6 +66,23 @@ class QuoteNotifier
         }
     }
 
+    /**
+     * A quote request fee was paid: tell the client and Relief Services. Sent
+     * once, from the confirmed settlement (never from the browser return page).
+     */
+    public function notifyPaid(Quote $quote): void
+    {
+        try {
+            $recipient = $quote->user->email ?? $quote->email;
+            if (! empty($recipient)) {
+                Mail::to($recipient)->queue(new QuoteMessage($quote));
+            }
+            Mail::to('contact@reliefservices.net')->queue(new QuoteAdminMessage($quote));
+        } catch (\Throwable $e) {
+            Log::warning('Quote payment notification failed: ' . $e->getMessage());
+        }
+    }
+
     /** Back-office recipients: users whose security role is an admin tier (id <= 2). */
     private function admins()
     {
