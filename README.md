@@ -3,7 +3,7 @@
 Application Laravel d'assurance / assistance / évacuation sanitaire pour le
 marché gabonais : site public, demande de devis avec pièces justificatives,
 espace client, back-office d'administration, simulateur, annuaire d'hôpitaux et
-paiement en ligne (**Singpay**, **E-Billing CGI**).
+paiement en ligne Airtel Money / Moov Money via **PVit** (agrégateur unique).
 
 > 🚀 **Nouveau·elle sur le projet ?** Commencez par le
 > [**Guide de prise en main**](docs/ONBOARDING.md).
@@ -42,11 +42,19 @@ Outre les variables Laravel standard (`APP_*`, `DB_*`, `MAIL_*`), configurer :
 
 | Variable | Rôle |
 |---|---|
-| `SINGPAY_BASE_URL` / `SINGPAY_CLIENT_ID` / `SINGPAY_CLIENT_SECRET` | API Singpay |
-| `SINGPAY_WALLET_ID` / `SINGPAY_DISBURSEMENT_WALLET_ID` | Portefeuilles Singpay |
-| `EBILLING_BASE_URL` / `EBILLING_POST_URL` | Endpoints E-Billing |
-| `EBILLING_USERNAME` / `EBILLING_SHARED_KEY` | Identifiants E-Billing |
-| `PAYMENT_WEBHOOK_SECRET` | Secret HMAC de vérification des webhooks de paiement |
+| `PVIT_BASE_URL` | API PVit (défaut `https://api.mypvit.pro`) |
+| `PVIT_ACCOUNT_CODE` | Compte d'opération PVit (`ACC_…`) qui encaisse |
+| `PVIT_SECRET_PASSWORD` | Mot de passe de l'API Renew Secret (la clé `X-Secret` dure 1 h, renouvelée automatiquement) |
+| `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
+| `PVIT_CALLBACK_URL_CODE` / `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Codes des URL déclarées chez PVit (webhook, retour succès, retour échec) |
+| `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook (`/notify/pvit/{jeton}`) |
+| `PVIT_OWNER_CHARGE` | Qui paie les frais PVit : `CUSTOMER` (décidé) ou `MERCHANT` |
+
+Le client est redirigé vers la page de paiement PVit. Le webhook `/notify/pvit/{jeton}`
+n'est jamais cru sur parole : chaque notification est confirmée par l'API Statut de
+PVit, et `payments:reconcile` (cron, toutes les 5 min) rattrape les webhooks perdus.
+Détails : [`docs/modules/pvit.md`](docs/modules/pvit.md). Singpay est inactif (code
+conservé, non branché) ; E-Billing a été retiré.
 
 Toutes ces clés sont **obligatoires en production** et ne doivent jamais être
 commitées. Voir [`SECURITY.md`](SECURITY.md) pour la rotation des secrets.

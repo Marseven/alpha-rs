@@ -82,17 +82,38 @@ DB_PASSWORD=...
 
 SESSION_DRIVER=database
 
-# Paiements + secret webhook (cf. SECURITY.md)
-SINGPAY_CLIENT_ID=... ; SINGPAY_CLIENT_SECRET=... ; SINGPAY_WALLET_ID=...
-EBILLING_USERNAME=... ; EBILLING_SHARED_KEY=...
-PAYMENT_WEBHOOK_SECRET=...
+# Paiement PVit (cf. SECURITY.md et docs/modules/pvit.md)
+PVIT_ACCOUNT_CODE=ACC_... ; PVIT_SECRET_PASSWORD=...
+PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
+PVIT_CALLBACK_URL_CODE=... ; PVIT_SUCCESS_URL_CODE=... ; PVIT_FAILURE_URL_CODE=...
+PVIT_WEBHOOK_TOKEN=...      # 32 octets aléatoires
+PVIT_OWNER_CHARGE=CUSTOMER
 QUOTE_PAYMENT_AMOUNT=50000
 ```
-`APP_DEBUG=false` impératif en production.
+`APP_DEBUG=false` impératif en production. Retirer les anciennes variables
+`SINGPAY_*`, `EBILLING_*`, `SERVER_URL`, `POST_URL`, `USER_NAME`, `SHARED_KEY`,
+`PAYMENT_WEBHOOK_SECRET` et `PAYMENT_REQUIRE_PROVIDER_INQUIRY`.
 
-## Tâches planifiées (optionnel)
+## Mise en service PVit (une fois, dans l'espace marchand mypvit.pro)
 
-Cron Hostinger avec le binaire 8.2 :
+1. **Comptes** : relever le code du compte d'opération (`ACC_…`) ; en sandbox,
+   le « Compte TEST ».
+2. **APIs** : définir le mot de passe de l'API Renew Secret et relever les codes
+   URL des API *renew-secret*, *link* et *status*.
+3. **Urls** : déclarer trois URL publiques et relever leurs codes :
+   - Callback : `https://reliefservices.net/notify/pvit/<PVIT_WEBHOOK_TOKEN>`
+   - Redirection succès : `https://reliefservices.net/paiement/retour?issue=succes`
+   - Redirection échec : `https://reliefservices.net/paiement/retour?issue=echec`
+4. **IP** : faire autoriser par PVit l'IP sortante du serveur Hostinger.
+5. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
+   chargées), puis réussir en sandbox les 2 paiements acceptés (montant < 1 000 XAF)
+   et les 2 refusés (> 1 000 XAF) exigés par PVit avant la mise en production.
+
+## Tâches planifiées (obligatoire)
+
+Le cron exécute `payments:reconcile` toutes les 5 minutes : sans lui, un
+paiement dont le webhook PVit s'est perdu reste en attente. Cron Hostinger avec
+le binaire 8.2 :
 ```
 * * * * * cd ~/domains/reliefservices.net/public_html && /opt/alt/php82/usr/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
@@ -118,4 +139,6 @@ repasser à un `vendor` `--no-dev` et re-`.gitignore`r le dossier.
 - [ ] `https://reliefservices.net/up` → `{"status":"ok","database":"ok"}`
 - [ ] Accueil, connexion client et back-office OK
 - [ ] Aucune sonde `phpver.php` laissée en ligne
-- [ ] Webhooks `/notify/*` joignables par le PSP (HTTPS)
+- [ ] Webhook `/notify/pvit/<jeton>` joignable par PVit (HTTPS) ; un jeton faux répond 404
+- [ ] `deploy.sh` affiche « PVit: cles chargees OK »
+- [ ] Cron `schedule:run` actif (`payments:reconcile` toutes les 5 min)

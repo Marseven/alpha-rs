@@ -37,7 +37,7 @@ L'application couvre **quatre espaces** :
 | Tables | **simple-datatables** (recherche/tri/pagination, sans dépendance) |
 | Image | **intervention/image 3** |
 | Push / notif | **kreait/laravel-firebase** (FCM) |
-| Paiement | **Singpay** + **E-Billing CGI** |
+| Paiement | **PVit** (Airtel Money, Moov Money), agrégateur unique |
 | IA | Endpoint **compatible OpenAI** (OpenAI / Groq / Gemini / OpenRouter) |
 | Tests | **PHPUnit 11** (SQLite en mémoire) |
 
@@ -99,7 +99,7 @@ app/
   Models/              # Quote, Folder, Payment, MedicalCaseWorkflow, User…
   Policies/            # QuotePolicy, FolderPolicy, MedicalCaseWorkflowPolicy
   Services/
-    Payments/          # SingpayGateway/Provider, EbillingProvider, interface
+    Payments/          # PvitGateway/Provider, Pvit/PvitClient, PaymentSettlementService (Singpay* inactifs)
     QuoteNotifier.php          # fan-out des e-mails de devis
     SensitiveFileStorage.php   # stockage privé des documents
     Rbac.php                   # permissions fines du back-office
@@ -153,9 +153,12 @@ Les routes sont regroupées par espace dans `routes/web.php` :
   **médecin** puis transmis à la **CNAMGS** (caisse d'assurance) pour validation.
   Historique des statuts (`MedicalCaseStatusHistory`), notifications
   (`CaseNotification`). Voir Policies `MedicalCaseWorkflowPolicy`.
-- **Paiements** (`Payment`) : **Singpay** et **E-Billing CGI**. Webhooks
-  **signés** (`PAYMENT_WEBHOOK_SECRET`) vérifiés par `PaymentWebhookVerifier`,
-  plus une *inquiry* serveur-à-serveur. Montant résolu par `PaymentAmountResolver`.
+- **Paiements** (`Payment`) : **PVit**, lien de paiement hébergé. Le webhook
+  `/notify/pvit/{jeton}` n'est pas signé par PVit : chaque notification est
+  confirmée par l'API Statut avant que `PaymentSettlementService` ne change un
+  état ; `payments:reconcile` rattrape les webhooks perdus ; la page de retour
+  est en lecture seule. Montant résolu par `PaymentAmountResolver`. Voir
+  [`docs/modules/pvit.md`](modules/pvit.md).
 - **Simulateur** (`Simulator`/`SimulatorItem`) : estimation de coûts.
 - **Annuaire d'hôpitaux** (`Hospital`) + pathologies (`Sick`).
 - **Assistant IA** (`AiAssistantService`) : chatbot gardé (le prompt hors sujet
@@ -265,14 +268,13 @@ mailables sont envoyés **en ligne** via la connexion `sync`.
 ### Paiement
 | Variable | Rôle |
 |---|---|
-| `SINGPAY_BASE_URL` / `SINGPAY_INQUIRY_URL` | Endpoints Singpay |
-| `SINGPAY_CLIENT_ID` / `SINGPAY_CLIENT_SECRET` | Identifiants Singpay |
-| `SINGPAY_WALLET_ID` / `SINGPAY_DISBURSEMENT_WALLET_ID` | Portefeuilles |
-| `EBILLING_BASE_URL` / `EBILLING_INQUIRY_URL` / `EBILLING_POST_URL` | Endpoints E-Billing |
-| `EBILLING_USERNAME` / `EBILLING_SHARED_KEY` | Identifiants E-Billing |
-| `PAYMENT_WEBHOOK_SECRET` | Secret HMAC des webhooks |
-| `QUOTE_PAYMENT_AMOUNT` | Montant des frais de service |
-| `PAYMENT_REQUIRE_PROVIDER_INQUIRY` | Inquiry serveur obligatoire (bool) |
+| `PVIT_BASE_URL` | API PVit (défaut `https://api.mypvit.pro`) |
+| `PVIT_ACCOUNT_CODE` / `PVIT_SECRET_PASSWORD` | Compte d'opération et mot de passe de l'API Renew Secret |
+| `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
+| `PVIT_CALLBACK_URL_CODE` / `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Codes des URL déclarées chez PVit |
+| `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook |
+| `PVIT_OWNER_CHARGE` | Frais PVit à la charge de `CUSTOMER` (défaut) ou `MERCHANT` |
+| `QUOTE_PAYMENT_AMOUNT` | Frais de repli pour un devis dont le service n'a pas de prix |
 
 ### Assistant IA
 | Variable | Rôle |
