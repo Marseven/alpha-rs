@@ -65,8 +65,8 @@ php artisan key:generate
 
 php artisan migrate
 
-npm install
-npm run build          # ou `npm run dev` pour le hot-reload Vite
+pnpm install
+pnpm build             # ou `pnpm dev` pour le hot-reload Vite
 php artisan serve      # http://127.0.0.1:8000
 ```
 
@@ -337,7 +337,7 @@ Le script : `git reset --hard origin/main` → `composer dump-autoload -o`
 (vérification e-mail) non sérialisables. `.env` n'est jamais écrasé.
 
 > Après une modif front, **committer `public/build/`** (regénéré par
-> `npm run build`). Après une nouvelle classe PHP, un `composer dump-autoload -o`
+> `pnpm build`). Après une nouvelle classe PHP, un `composer dump-autoload -o`
 > committé garde le classmap optimisé à jour.
 
 Détails : [`DEPLOYMENT.md`](DEPLOYMENT.md).
