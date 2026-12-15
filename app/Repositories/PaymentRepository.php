@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\PaymentStatus;
+use App\Models\Folder;
 use App\Models\Payment;
+use App\Models\Quote;
 
 /** Read access to payments, always scoped to who may see them. */
 final class PaymentRepository
@@ -22,5 +25,37 @@ final class PaymentRepository
             ->when($reference !== null, fn ($query) => $query->where('reference', $reference))
             ->latest('id')
             ->first();
+    }
+
+    /** The PENDING payment already opened for this entity at this amount, if any. */
+    public function latestPendingFor(string $type, int $entityId, float $amount): ?Payment
+    {
+        return Payment::query()
+            ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
+            ->where('status', PaymentStatus::Pending->value)
+            ->where('amount', $amount)
+            ->latest('id')
+            ->first();
+    }
+
+    /** Store the PENDING payment of a charge (server-side amount, owner as customer). */
+    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount): Payment
+    {
+        $payment = new Payment();
+        if ($type === 'folder') {
+            $payment->folder_id = $entity->id;
+            $payment->description = 'Paiement pour le dossier médical N° ' . $entity->reference;
+        } else {
+            $payment->quote_id = $entity->id;
+            $payment->description = 'Frais de demande de devis.';
+        }
+        $payment->customer_id = $entity->user_id;
+        $payment->reference = $reference;
+        $payment->amount = $amount;
+        $payment->status = PaymentStatus::Pending->value;
+        $payment->time_out = 30;
+        $payment->save();
+
+        return $payment;
     }
 }

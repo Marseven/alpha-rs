@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Exceptions;
+
+use RuntimeException;
+use Throwable;
+
+/**
+ * A PVit call that did not give a usable answer. $reason is safe to log and to
+ * map to a user message: configuration | transport | authentication | gateway.
+ * Messages never carry the X-Secret key nor the rotation password.
+ */
+final class PvitException extends RuntimeException
+{
+    public function __construct(string $message, public readonly string $reason, ?Throwable $previous = null)
+    {
+        parent::__construct($message, 0, $previous);
+    }
+
+    /** @param  list<string>  $missing */
+    public static function configuration(array $missing): self
+    {
+        return new self('PVit configuration missing: ' . implode(', ', $missing), 'configuration');
+    }
+
+    public static function transport(Throwable $previous): self
+    {
+        return new self('PVit unreachable: ' . $previous->getMessage(), 'transport', $previous);
+    }
+
+    /** The renew-secret body holds the key: only the HTTP status is kept. */
+    public static function authentication(int $status): self
+    {
+        return new self("PVit secret renewal refused (HTTP {$status})", 'authentication');
+    }
+
+    public static function gateway(string $operation, int $status, string $body): self
+    {
+        return new self("PVit {$operation} rejected (HTTP {$status}): {$body}", 'gateway');
+    }
+}

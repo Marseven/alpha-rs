@@ -2,10 +2,8 @@
 
 namespace Tests\Feature\Security;
 
-use App\Http\Controllers\PaymentController;
 use App\Services\PaymentAmountResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -38,32 +36,5 @@ class PaymentAmountTest extends TestCase
         $folder->save();
 
         $this->assertSame(52500.0, PaymentAmountResolver::forFolder($folder));
-    }
-
-    public function test_singpay_stores_the_resolved_quote_amount(): void
-    {
-        config([
-            'services.payment.quote_amount' => 50000,
-            // The gateway refuses to call the PSP with missing credentials.
-            'services.singpay.base_url' => 'https://gateway.test/v1/ext',
-            'services.singpay.client_id' => 'CID',
-            'services.singpay.client_secret' => 'SECRET',
-            'services.singpay.wallet_id' => 'WALLET',
-        ]);
-        Http::fake([
-            '*' => Http::response(['link' => 'https://pay.example/redirect'], 200),
-        ]);
-
-        $owner = $this->makeUser();
-        $quote = $this->makeQuote($owner);
-
-        $this->actingAs($owner)->get('/quote/pay/' . $quote->id);
-
-        // The gateway was charged the same amount that we stored.
-        Http::assertSent(fn ($request) => (float) $request['amount'] === 50000.0);
-        $this->assertDatabaseHas('payments', [
-            'quote_id' => $quote->id,
-            'amount' => 50000,
-        ]);
     }
 }

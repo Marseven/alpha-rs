@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Payments;
+
+use App\DTOs\PaymentInitiation;
+use App\Exceptions\PvitException;
+use App\Models\Folder;
+use App\Models\Quote;
+use App\Repositories\PaymentRepository;
+use App\Services\PaymentAmountResolver;
+use App\Services\Payments\Pvit\PvitClient;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Starts a charge through a PVit hosted checkout page.
+ *
+ * The amount is resolved server-side; a PENDING payment is stored only once
+ * PVit accepted the request, and the settlement service (webhook) is the only
+ * one that will ever move it. Each attempt is traced with a correlation id.
+ */
+final class PvitGateway implements PaymentGateway
+{
+    /** Seconds a checkout link is reused, so a double click opens one charge. */
+    private const LINK_TTL = 900;
+
+    public function __construct(
+        private readonly PvitClient $client,
+        private readonly PaymentRepository $payments,
+    ) {
+    }
+
+    public function initiate(string $type, Folder|Quote $entity): PaymentInitiation
+    {
+        $trace = (string) Str::uuid();
+        $amount = PaymentAmountResolver::for($type, $entity);
+
+        if ($amount <= 0) {
+            Log::error('PVit charge aborted: no amount to charge', ['trace' => $trace, 'type' => $type, 'entity_id' => $entity->id]);
+
+            return PaymentInitiation::failed('amount');
+        }
+
+        $pending = $this->payments->latestPendingFor($type, (int) $entity->id, $amount);
+        $cachedLink = $pending ? Cache::get($this->linkKey($pending->reference)) : null;
+        if (is_string($cachedLink)) {
+            Log::info('PVit charge: reusing the pending checkout link', ['trace' => $trace, 'reference' => $pending->reference]);
+
+            return PaymentInitiation::redirect($cachedLink);
+        }
+
+        $reference = 'RS' . Str::upper(Str::random(14));
+        Log::info('PVit charge: requesting a checkout link', [
+            'trace' => $trace,
+            'type' => $type,
+            'entity_id' => $entity->id,
+            'reference' => $reference,
+            'amount' => $amount,
+        ]);
+
+        try {
+            $link = $this->client->createPaymentLink($reference, (int) round($amount), $type === 'folder' ? 'DOSSIER' : 'DEVIS');
+        } catch (PvitException $e) {
+            Log::log($e->reason === 'configuration' ? 'critical' : 'warning', 'PVit charge: failed', [
+                'trace' => $trace,
+                'reference' => $reference,
+                'reason' => $e->reason,
+                'error' => $e->getMessage(),
+            ]);
+
+            return PaymentInitiation::failed($e->reason);
+        }
+
+        $this->payments->createPending($type, $entity, $reference, $amount);
+        Cache::put($this->linkKey($reference), $link, self::LINK_TTL);
+        Log::info('PVit charge: checkout link issued', ['trace' => $trace, 'reference' => $reference]);
+
+        return PaymentInitiation::redirect($link);
+    }
+
+    private function linkKey(string $reference): string
+    {
+        return 'payment:link:' . $reference;
+    }
+}

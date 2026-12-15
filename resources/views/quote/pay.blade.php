@@ -116,12 +116,15 @@
 
                 <div class="border-t border-line bg-canvas px-6 py-6">
                     <p class="text-center text-sm text-ink-muted">Réglez vos frais d'assistance pour la poursuite de votre procédure.</p>
-                    <div class="mt-5 flex justify-center">
-                        <x-ui.button variant="accent" href="{{ url('quote/pay/' . $quote->id) }}" class="w-full sm:w-auto">
+                    {{-- POST + CSRF : lancer un paiement appelle PVit, jamais sur un simple lien. --}}
+                    <form method="POST" action="{{ url('quote/pay/' . $quote->id) }}" class="mt-5 flex justify-center">
+                        @csrf
+                        <x-ui.button variant="accent" type="submit" class="w-full sm:w-auto">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
                             Payer {{ number_format($amount ?? 0, 0, ',', ' ') }} XAF
                         </x-ui.button>
-                    </div>
+                    </form>
+                    <p class="mt-3 text-center text-xs text-ink-muted">Airtel Money ou Moov Money, via PVit. Les frais de transaction de PVit et de l'opérateur s'ajoutent à ce montant.</p>
                     <p class="mt-4 flex items-center justify-center gap-1.5 text-xs text-ink-faint">
                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
                         Paiement sécurisé
