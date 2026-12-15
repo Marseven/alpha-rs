@@ -79,6 +79,10 @@ Route::get('/list-hospitals', [HospitalController::class, 'index'])->name('list-
 // the only writer (audit C3).
 Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::class)->middleware('auth')->name('payment.return');
 
+// PVit status notification (unsigned by PVit: token in the URL, then a
+// server-to-server status inquiry). Throttled: public endpoint.
+Route::post('/notify/pvit/{token}', \App\Http\Controllers\PvitWebhookController::class)->middleware('throttle:60,1')->name('notify-pvit');
+
 //singpay
 Route::post('/notify/singpay', [PaymentController::class, 'notify_singpay'])->middleware('throttle:60,1')->name('notify-singpay');
 

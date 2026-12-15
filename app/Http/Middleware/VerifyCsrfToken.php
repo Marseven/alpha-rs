@@ -14,5 +14,7 @@ class VerifyCsrfToken extends Middleware
     protected $except = [
         //
         '/notify/singpay',
+        // PVit status notifications (server to server, token in the URL).
+        'notify/pvit/*',
     ];
 }

@@ -15,6 +15,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // PVit is the single payment aggregator (Singpay is dormant, E-Billing removed).
         $this->app->bind(\App\Services\Payments\PaymentGateway::class, \App\Services\Payments\PvitGateway::class);
+        $this->app->bind(\App\Services\Payments\PaymentProviderInterface::class, \App\Services\Payments\PvitProvider::class);
     }
 
     /**
