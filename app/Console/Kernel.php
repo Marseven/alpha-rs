@@ -24,7 +24,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Settle or expire payments whose PVit webhook never arrived.
+        $schedule->command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
     }
 
     /**

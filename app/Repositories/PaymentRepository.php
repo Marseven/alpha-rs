@@ -8,6 +8,8 @@ use App\Enums\PaymentStatus;
 use App\Models\Folder;
 use App\Models\Payment;
 use App\Models\Quote;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 /** Read access to payments, always scoped to who may see them. */
 final class PaymentRepository
@@ -57,5 +59,21 @@ final class PaymentRepository
         $payment->save();
 
         return $payment;
+    }
+
+    /**
+     * PENDING payments old enough for their webhook to have arrived, oldest
+     * first, bounded so one run stays short.
+     *
+     * @return Collection<int, Payment>
+     */
+    public function pendingToReconcile(CarbonInterface $createdBefore, int $limit): Collection
+    {
+        return Payment::query()
+            ->where('status', PaymentStatus::Pending->value)
+            ->where('created_at', '<=', $createdBefore)
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
     }
 }

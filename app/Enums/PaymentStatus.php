@@ -14,5 +14,7 @@ enum PaymentStatus: int
 {
     case Pending = 1;
     case Refused = 3;
+    /** Expired: nobody could confirm it within a day (STATUT_CANCEL). */
+    case Cancelled = 4;
     case Paid = 5;
 }

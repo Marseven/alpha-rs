@@ -88,6 +88,23 @@ final class PaymentSettlementService
         return SettlementOutcome::Paid;
     }
 
+    /**
+     * Close a payment nobody could confirm in time (PENDING -> CANCELLED).
+     * Only the reconciliation calls it, after a last unconfirmed inquiry.
+     */
+    public function expire(Payment $payment): bool
+    {
+        $expired = $this->transition($payment, PaymentStatus::Cancelled, function (Payment $locked) {
+            $locked->expired_at = now()->toDateTimeString();
+        });
+
+        if ($expired) {
+            Log::info('Payment expired without confirmation', ['reference' => $payment->reference]);
+        }
+
+        return $expired;
+    }
+
     /** Final or unexpected states short-circuit before any outbound call. */
     private function outcomeForNonPending(Payment $payment): ?SettlementOutcome
     {

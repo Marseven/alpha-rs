@@ -51,6 +51,7 @@ class PaymentSettlementServiceTest extends TestCase
 
         $this->assertSame(STATUT_PENDING, PaymentStatus::Pending->value);
         $this->assertSame(STATUT_REFUSED, PaymentStatus::Refused->value);
+        $this->assertSame(STATUT_CANCEL, PaymentStatus::Cancelled->value);
         $this->assertSame(STATUT_PAID, PaymentStatus::Paid->value);
     }
 
