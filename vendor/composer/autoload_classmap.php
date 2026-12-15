@@ -117,6 +117,7 @@ return array(
     'App\\Repositories\\PaymentRepository' => $baseDir . '/app/Repositories/PaymentRepository.php',
     'App\\Services\\AiAssistantService' => $baseDir . '/app/Services/AiAssistantService.php',
     'App\\Services\\PaymentAmountResolver' => $baseDir . '/app/Services/PaymentAmountResolver.php',
+    'App\\Services\\Payments\\CustomerPayments' => $baseDir . '/app/Services/Payments/CustomerPayments.php',
     'App\\Services\\Payments\\PaymentGateway' => $baseDir . '/app/Services/Payments/PaymentGateway.php',
     'App\\Services\\Payments\\PaymentProviderInterface' => $baseDir . '/app/Services/Payments/PaymentProviderInterface.php',
     'App\\Services\\Payments\\PaymentSettlementService' => $baseDir . '/app/Services/Payments/PaymentSettlementService.php',

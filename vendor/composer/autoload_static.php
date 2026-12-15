@@ -988,6 +988,7 @@ class ComposerStaticInite96e33af3740bae7337deacd64f72bfc
         'App\\Repositories\\PaymentRepository' => __DIR__ . '/../..' . '/app/Repositories/PaymentRepository.php',
         'App\\Services\\AiAssistantService' => __DIR__ . '/../..' . '/app/Services/AiAssistantService.php',
         'App\\Services\\PaymentAmountResolver' => __DIR__ . '/../..' . '/app/Services/PaymentAmountResolver.php',
+        'App\\Services\\Payments\\CustomerPayments' => __DIR__ . '/../..' . '/app/Services/Payments/CustomerPayments.php',
         'App\\Services\\Payments\\PaymentGateway' => __DIR__ . '/../..' . '/app/Services/Payments/PaymentGateway.php',
         'App\\Services\\Payments\\PaymentProviderInterface' => __DIR__ . '/../..' . '/app/Services/Payments/PaymentProviderInterface.php',
         'App\\Services\\Payments\\PaymentSettlementService' => __DIR__ . '/../..' . '/app/Services/Payments/PaymentSettlementService.php',
