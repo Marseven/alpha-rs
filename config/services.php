@@ -30,14 +30,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    'singpay' => [
-        'base_url' => env('SINGPAY_BASE_URL', 'https://gateway.singpay.ga/v1/ext'),
-        'inquiry_url' => env('SINGPAY_INQUIRY_URL'),
-        'client_id' => env('SINGPAY_CLIENT_ID'),
-        'client_secret' => env('SINGPAY_CLIENT_SECRET'),
-        'wallet_id' => env('SINGPAY_WALLET_ID'),
-        'disbursement_wallet_id' => env('SINGPAY_DISBURSEMENT_WALLET_ID'),
-    ],
+    // Singpay — INACTIVE since the switch to PVit (Richard's decision, 2026-12):
+    // kept commented for a possible reactivation, see SingpayGateway's docblock.
+    // 'singpay' => [
+    //     'base_url' => env('SINGPAY_BASE_URL', 'https://gateway.singpay.ga/v1/ext'),
+    //     'inquiry_url' => env('SINGPAY_INQUIRY_URL'),
+    //     'client_id' => env('SINGPAY_CLIENT_ID'),
+    //     'client_secret' => env('SINGPAY_CLIENT_SECRET'),
+    //     'wallet_id' => env('SINGPAY_WALLET_ID'),
+    //     'disbursement_wallet_id' => env('SINGPAY_DISBURSEMENT_WALLET_ID'),
+    // ],
 
     // PVit (My PVit, API v2 — docs.mypvit.pro): the single payment aggregator.
     // Every value comes from the merchant dashboard (Accounts, APIs, Urls).
@@ -61,14 +63,11 @@ return [
         'owner_charge' => env('PVIT_OWNER_CHARGE', 'CUSTOMER'),
     ],
 
-    // Shared secret used to authenticate incoming payment webhooks (HMAC).
+    // Payment amounts.
     'payment' => [
-        'webhook_secret' => env('PAYMENT_WEBHOOK_SECRET'),
-        // Flat fee charged for a quote (devis) request, in FCFA.
+        // Fallback fee for a quote whose service has no price, in FCFA
+        // (PaymentAmountResolver charges the service price otherwise).
         'quote_amount' => (float) env('QUOTE_PAYMENT_AMOUNT', 50000),
-        // When true, settle a webhook only after a server-to-server inquiry
-        // confirms the transaction (do not trust the payload alone).
-        'require_provider_inquiry' => (bool) env('PAYMENT_REQUIRE_PROVIDER_INQUIRY', false),
     ],
 
 ];

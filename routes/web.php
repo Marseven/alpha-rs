@@ -83,8 +83,6 @@ Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::cl
 // server-to-server status inquiry). Throttled: public endpoint.
 Route::post('/notify/pvit/{token}', \App\Http\Controllers\PvitWebhookController::class)->middleware('throttle:60,1')->name('notify-pvit');
 
-//singpay
-Route::post('/notify/singpay', [PaymentController::class, 'notify_singpay'])->middleware('throttle:60,1')->name('notify-singpay');
 
 
 //simulator

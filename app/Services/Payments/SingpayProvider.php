@@ -6,6 +6,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
+ * INACTIVE — Singpay was replaced by PVit (single aggregator, 2026-12). This
+ * class is kept for a possible reactivation but nothing binds, routes to or
+ * calls it (LegacyGatewaysTest guards that). To reactivate: uncomment the
+ * `singpay` block of config/services.php and .env.example, make this class
+ * implement PaymentGateway and bind it in AppServiceProvider, then expose a
+ * webhook on the model of PvitWebhookController with SingpayProvider.
+ *
  * Singpay transaction inquiry.
  *
  * NOTE: the exact inquiry endpoint / response shape must be confirmed with
