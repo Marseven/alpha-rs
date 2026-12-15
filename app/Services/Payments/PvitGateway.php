@@ -88,14 +88,7 @@ final class PvitGateway implements PaymentGateway
         try {
             $link = $this->client->createPaymentLink($reference, (int) round($amount), $type === 'folder' ? 'DOSSIER' : 'DEVIS');
         } catch (PvitException $e) {
-            Log::log($e->reason === 'configuration' ? 'critical' : 'warning', 'PVit charge: failed', [
-                'trace' => $trace,
-                'reference' => $reference,
-                'reason' => $e->reason,
-                'error' => $e->getMessage(),
-            ]);
-
-            return PaymentInitiation::failed($e->reason);
+            return $this->refused($e, $reference, $trace);
         }
 
         $this->payments->createPending($type, $entity, $reference, $amount);
@@ -103,6 +96,18 @@ final class PvitGateway implements PaymentGateway
         Log::info('PVit charge: checkout link issued', ['trace' => $trace, 'reference' => $reference]);
 
         return PaymentInitiation::redirect($link);
+    }
+
+    private function refused(PvitException $e, string $reference, string $trace): PaymentInitiation
+    {
+        Log::log($e->reason === 'configuration' ? 'critical' : 'warning', 'PVit charge: failed', [
+            'trace' => $trace,
+            'reference' => $reference,
+            'reason' => $e->reason,
+            'error' => $e->getMessage(),
+        ]);
+
+        return PaymentInitiation::failed($e->reason);
     }
 
     private function linkKey(string $reference): string
