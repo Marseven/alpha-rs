@@ -53,7 +53,11 @@ modèle de confiance est donc le suivant :
   que les paiements du client connecté et ne modifie jamais un état (correctif
   C3 de l'audit du 2026-12-15).
 - `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
-  attente auprès de PVit et expire ceux qui ne sont pas confirmés après 24 h.
+  attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
+  si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
+  confirme ensuite est tout de même crédité.
+- Un devis ou dossier déjà payé ou traité n'est jamais refacturé ni ramené à
+  « payé » ; l'initiation est verrouillée par dossier contre le double clic.
 - La clé `X-Secret` (valable 1 h) est mise en cache **chiffrée** et n'apparaît
   jamais dans les logs ; le mot de passe de rotation est envoyé dans le corps de
   la requête, jamais dans l'URL.
