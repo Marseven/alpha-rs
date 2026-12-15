@@ -10,6 +10,6 @@
     ];
     $classes = $map[$type] ?? $map['info'];
 @endphp
-<div {{ $attributes->merge(['class' => 'flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ' . $classes]) }}>
+<div {{ $attributes->merge(['class' => 'flex items-start gap-3 rounded-xl border px-4 py-3 text-[15px] leading-relaxed ' . $classes]) }}>
     {{ $slot }}
 </div>

@@ -25,8 +25,8 @@
                         </div>
                     @endif
                     <h2 class="mt-4 font-display text-xl font-bold text-ink">{{ $user->name }}</h2>
-                    <p class="mt-1 break-all text-sm text-ink-muted">{{ $user->email }}</p>
-                    <span class="mt-3 inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
+                    <p class="mt-1 break-all text-[15px] text-ink-muted">{{ $user->email }}</p>
+                    <span class="mt-3 inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-[13px] font-semibold text-primary-700">
                         {{ $roleLabel }}
                     </span>
                 </div>
@@ -41,24 +41,24 @@
             <x-ui.card class="lg:col-span-2" padding="p-6 lg:p-8">
                 <span class="eyebrow">Mon compte</span>
                 <h3 class="mt-2 font-display text-lg font-bold text-ink">Informations personnelles</h3>
-                <p class="mt-1 text-sm text-ink-muted">Vos coordonnées telles qu'enregistrées sur votre compte Relief Services.</p>
+                <p class="mt-1 text-base text-ink-muted">Vos coordonnées telles qu'enregistrées sur votre compte Relief Services.</p>
 
                 <dl class="mt-5 divide-y divide-line">
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-sm font-semibold text-ink">Nom complet</dt>
-                        <dd class="text-right text-sm text-ink-muted">{{ $user->name ?: '—' }}</dd>
+                        <dt class="text-[15px] text-ink-muted">Nom complet</dt>
+                        <dd class="text-right text-base font-semibold text-ink">{{ $user->name ?: '—' }}</dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-sm font-semibold text-ink">Email</dt>
-                        <dd class="break-all text-right text-sm text-ink-muted">{{ $user->email ?: '—' }}</dd>
+                        <dt class="text-[15px] text-ink-muted">Email</dt>
+                        <dd class="break-all text-right text-base font-semibold text-ink">{{ $user->email ?: '—' }}</dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-sm font-semibold text-ink">Téléphone</dt>
-                        <dd class="text-right text-sm text-ink-muted">{{ $user->phone ?: '—' }}</dd>
+                        <dt class="text-[15px] text-ink-muted">Téléphone</dt>
+                        <dd class="text-right text-base font-semibold text-ink">{{ $user->phone ?: '—' }}</dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3.5">
-                        <dt class="text-sm font-semibold text-ink">Type de compte</dt>
-                        <dd class="text-right text-sm text-ink-muted">{{ $roleLabel }}</dd>
+                        <dt class="text-[15px] text-ink-muted">Type de compte</dt>
+                        <dd class="text-right text-base font-semibold text-ink">{{ $roleLabel }}</dd>
                     </div>
                 </dl>
             </x-ui.card>
