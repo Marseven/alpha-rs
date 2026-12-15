@@ -112,22 +112,6 @@ class PaymentWebhookTest extends TestCase
         $this->assertContains($response->getStatusCode(), [402, 404]);
     }
 
-    public function test_guest_cannot_use_payment_callback(): void
-    {
-        $this->get('/callback-singpay/folder/1/REF')->assertRedirect('/login');
-    }
-
-    public function test_user_cannot_use_callback_for_another_users_folder(): void
-    {
-        $owner = $this->makeUser();
-        $attacker = $this->makeUser();
-        $folder = $this->makeFolder($owner);
-
-        $this->actingAs($attacker)
-            ->get('/callback-singpay/folder/' . $folder->id . '/REF')
-            ->assertForbidden();
-    }
-
     /**
      * The webhook is the authoritative server-to-server signal. It used to
      * update the `payments` row only, so a client who never came back to the

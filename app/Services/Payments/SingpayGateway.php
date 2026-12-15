@@ -147,7 +147,7 @@ class SingpayGateway
      */
     private function charge(string $type, $entity, string $reference, float $amount)
     {
-        $callback = url('/callback-singpay/' . $type . '/' . $entity->id . '/' . $reference);
+        $callback = route('payment.return', ['reference' => $reference]);
 
         return Http::withHeaders([
             'x-wallet' => config('services.singpay.wallet_id'),

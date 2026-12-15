@@ -2,20 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\QuoteAdminMessage;
-use App\Mail\QuoteMessage;
 use Illuminate\Http\Request;
 use App\Models\Folder;
 use App\Models\User;
 use App\Models\Payment;
 use App\Models\Quote;
+use App\Events\PaymentSettled;
 use App\Services\PaymentWebhookVerifier;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\SingpayGateway;
 use App\Services\Payments\SingpayProvider;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class PaymentController extends Controller
 {
@@ -60,60 +58,6 @@ class PaymentController extends Controller
         }
 
         return back()->with('error', "Une erreur s'est produite, veuillez réessayer plus tard.")->withInput();
-    }
-
-    public function callback_singpay($type, $entity, $payment)
-    {
-        if ($type == 'folder') {
-            $folder = Folder::findOrFail($entity);
-            $this->authorize('view', $folder);
-            $payment = Payment::where('reference', $payment)->first();
-            if (isset($payment->status) && $payment->status == STATUT_PAID) {
-                $folder->status = STATUT_PAID;
-                $folder->save();
-                $folder->load(['payment']);
-                return view(
-                    'payment.callback',
-                    [
-                        'folder' => $folder,
-                        'payment' => $payment,
-                        'title' => 'Paiement'
-                    ]
-                )->with('success', 'Votre paiment a bien été reçu.');
-            } else {
-                return redirect('/profil')->with('error', "Une erreur s'est produite, Veuillez réessayer !");;
-            }
-        } else {
-            $quote = Quote::findOrFail($entity);
-            $this->authorize('view', $quote);
-            $payment = Payment::where('reference',  $payment)->first();
-            if (isset($payment->status) && $payment->status == STATUT_PAID) {
-                $quote->status = STATUT_PAID;
-                $quote->save();
-                try {
-                    Mail::to("contact@reliefservices.net")->queue(new QuoteAdminMessage($quote));
-                    Mail::to(Auth::user()->email)->queue(new QuoteMessage($quote));
-                } catch (\Throwable $e) {
-                    return view(
-                        'payment.callback-request',
-                        [
-                            'quote' => $quote,
-                            'payment' => $payment,
-                        ]
-                    )->with('success', "Votre paiment a bien été reçu. - " . $e->getMessage());
-                }
-                return view(
-                    'payment.callback-request',
-                    [
-                        'quote' => $quote,
-                        'payment' => $payment,
-                        'title' => 'Paiement'
-                    ]
-                )->with('success', "Votre paiment a bien été reçu.");
-            } else {
-                return redirect('/profil')->with('error', "Votre paiement n'a pas été reçu.");
-            }
-        }
     }
 
     public function notify_singpay(Request $request, PaymentWebhookVerifier $verifier, SingpayProvider $provider)
@@ -227,6 +171,8 @@ class PaymentController extends Controller
 
         $entity->status = STATUT_PAID;
         $entity->save();
+
+        PaymentSettled::dispatch($payment);
 
         Log::info('Business record marked paid from webhook', [
             'reference' => $payment->reference,

@@ -111,7 +111,7 @@ class SingpayGatewayTest extends TestCase
                 && $body['disbursement'] === 'DISB'
                 && $body['client_msisdn'] === $quote->phone
                 && $body['redirect_success'] === $body['redirect_error']
-                && str_contains($body['redirect_success'], '/callback-singpay/quote/' . $quote->id . '/');
+                && str_contains($body['redirect_success'], '/paiement/retour?reference=');
         });
     }
 
@@ -126,6 +126,6 @@ class SingpayGatewayTest extends TestCase
         $this->actingAs($owner)->get('/quote/pay/' . $quote->id);
 
         $payment = Payment::where('quote_id', $quote->id)->firstOrFail();
-        Http::assertSent(fn ($request) => str_contains($request->data()['redirect_success'], '/' . $payment->reference));
+        Http::assertSent(fn ($request) => str_contains($request->data()['redirect_success'], 'reference=' . $payment->reference));
     }
 }

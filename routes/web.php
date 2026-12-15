@@ -75,8 +75,11 @@ Route::get('/acces-devis/{quote}', [QuoteController::class, 'access'])
 //hospital
 Route::get('/list-hospitals', [HospitalController::class, 'index'])->name('list-hospitals');
 
+// Page the PSP sends the client back to: read-only, the confirmed webhook is
+// the only writer (audit C3).
+Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::class)->middleware('auth')->name('payment.return');
+
 //singpay
-Route::get('/callback-singpay/{type}/{entity}/{payment}', [PaymentController::class, 'callback_singpay'])->middleware('auth')->name('singpay');
 Route::post('/notify/singpay', [PaymentController::class, 'notify_singpay'])->middleware('throttle:60,1')->name('notify-singpay');
 
 
