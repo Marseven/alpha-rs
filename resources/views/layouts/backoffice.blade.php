@@ -52,7 +52,7 @@
                 <img src="{{ asset('images/LogoRSA.png') }}" alt="Relief Services" class="h-9 w-auto">
                 <div class="leading-tight">
                     <div class="font-display text-sm font-extrabold text-white">Relief Services</div>
-                    <div class="font-mono text-[10px] uppercase tracking-[0.14em] text-primary-400">Back-office</div>
+                    <div class="font-mono text-xs uppercase tracking-[0.14em] text-primary-300">Back-office</div>
                 </div>
             </a>
 
@@ -60,13 +60,13 @@
                 @foreach ($groups as $group)
                     <div>
                         @if ($group['label'])
-                            <div class="px-3 pb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-400">{{ $group['label'] }}</div>
+                            <div class="px-3 pb-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-primary-300">{{ $group['label'] }}</div>
                         @endif
                         <div class="space-y-1">
                             @foreach ($group['items'] as $item)
                                 @php $active = request()->is($item['match']); @endphp
-                                <a href="{{ $item['url'] }}"
-                                   class="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors {{ $active ? 'bg-white/[.12] text-white' : 'text-primary-200 hover:bg-white/[.06] hover:text-white' }}">
+                                <a href="{{ $item['url'] }}" @if ($active) aria-current="page" @endif
+                                   class="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors {{ $active ? 'bg-white/[.12] text-white' : 'text-primary-200 hover:bg-white/[.06] hover:text-white' }}">
                                     @if ($active)<span class="absolute left-0 top-1/2 h-6 -translate-y-1/2 rounded-r bg-[#2E9BE8]" style="width:3px"></span>@endif
                                     <svg class="h-5 w-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $item['icon'] }}"/></svg>
                                     {{ $item['label'] }}
@@ -92,13 +92,13 @@
         <div class="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
             <header class="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:px-8">
                 <div class="flex items-center gap-3">
-                    <button type="button" onclick="document.getElementById('admin-sidebar').classList.toggle('hidden');document.getElementById('admin-sidebar').classList.toggle('flex')" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden" aria-label="Menu">
+                    <button type="button" aria-controls="admin-sidebar" aria-expanded="false" onclick="const s=document.getElementById('admin-sidebar');s.classList.toggle('hidden');s.classList.toggle('flex');this.setAttribute('aria-expanded', String(!s.classList.contains('hidden')))" class="inline-flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden" aria-label="Menu">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
                     <h1 class="font-display text-lg font-bold text-ink">@yield('page_title', 'Administration')</h1>
                 </div>
                 <div class="flex items-center gap-3">
-                    <a href="{{ route('home') }}" class="hidden text-sm font-semibold text-ink-muted hover:text-primary-600 sm:block">Voir le site →</a>
+                    <a href="{{ route('home') }}" class="hidden text-[15px] font-semibold text-ink-muted hover:text-primary-600 sm:block">Voir le site <span aria-hidden="true">→</span></a>
                     <div class="relative" id="admin-user-dropdown">
                         <button type="button" onclick="document.getElementById('admin-user-menu').classList.toggle('hidden')"
                                 class="flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 font-display text-sm font-bold text-white ring-2 ring-transparent transition hover:ring-primary-200" aria-label="Menu du compte">
@@ -131,7 +131,7 @@
 
             @include('layouts.flash')
 
-            <main class="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+            <main class="flex-1 px-4 pb-24 pt-6 lg:px-8 lg:py-8">
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>
