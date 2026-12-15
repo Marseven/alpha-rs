@@ -3,6 +3,8 @@
 
 @section('title', 'Changer le mot de passe')
 @section('page_title', 'Changer le mot de passe')
+{{-- « Enregistrer » is this page's red action: the top-bar CTA turns blue. --}}
+@section('page_primary_action', 'true')
 
 @section('content')
     <div class="mx-auto max-w-3xl">
