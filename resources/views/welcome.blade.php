@@ -24,7 +24,7 @@
                     </x-ui.button>
                     <x-ui.button variant="outline" href="{{ route('simulator') }}">Simuler ma prise en charge</x-ui.button>
                 </div>
-                <div class="mt-4 flex flex-wrap gap-x-7 gap-y-3 border-t border-line pt-5 text-[13.5px] font-semibold text-ink">
+                <div class="mt-4 flex flex-wrap gap-x-7 gap-y-3 border-t border-line pt-5 text-[15px] font-semibold text-ink">
                     <span class="inline-flex items-center gap-2">
                         <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="#178A47" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
                         Prise en charge CNAMGS
@@ -100,11 +100,15 @@
                 <a href="{{ route('quote') }}" class="font-semibold text-primary-600 hover:text-primary-700">Demander un devis →</a>
             </div>
 
-            <div class="grid gap-6 md:grid-cols-2">
+            @php
+                // 2 or 4 services read best on 2 columns; 3 (or 5+) on 3, so no card is left alone on a row.
+                $serviceCols = in_array($services->count(), [2, 4], true) ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3';
+            @endphp
+            <div class="grid gap-6 {{ $serviceCols }}">
                 @forelse ($services as $service)
                     <x-ui.card :featured="$loop->index === 1" padding="p-7" class="flex flex-col">
                         @if ($loop->index === 1)
-                            <span class="eyebrow mb-3 text-accent-600">Recommandée</span>
+                            <span class="eyebrow mb-3">Recommandée</span>
                         @endif
                         <h3 class="font-display text-2xl font-extrabold text-ink">{{ $service->label }}</h3>
                         <div class="mt-3 flex items-baseline gap-1.5">
@@ -112,10 +116,10 @@
                             <span class="font-mono text-sm text-ink-muted">XAF</span>
                         </div>
                         @if ($service->description)
-                            <p class="mt-4 flex-1 text-sm leading-relaxed text-ink-muted">{{ $service->description }}</p>
+                            <p class="mt-4 flex-1 text-base leading-relaxed text-ink-muted">{{ $service->description }}</p>
                         @endif
                         <div class="mt-6">
-                            <x-ui.button :variant="$loop->index === 1 ? 'accent' : 'primary'" href="{{ route('quote') }}" class="w-full">
+                            <x-ui.button variant="primary" href="{{ route('quote') }}" class="w-full">
                                 Choisir {{ $service->label }}
                             </x-ui.button>
                         </div>
@@ -144,9 +148,9 @@
                     ['04', 'Évacuation & suivi', "Voyage, séjour et rendez-vous organisés ; assistance jusqu'au retour."],
                 ] as [$num, $t, $d])
                     <x-ui.card padding="p-6">
-                        <div class="font-mono text-2xl font-semibold text-primary-300">{{ $num }}</div>
+                        <div class="font-mono text-2xl font-semibold text-primary-600">{{ $num }}</div>
                         <h3 class="mt-3 font-display text-lg font-bold text-ink">{{ $t }}</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-ink-muted">{{ $d }}</p>
+                        <p class="mt-2 text-base leading-relaxed text-ink-muted">{{ $d }}</p>
                     </x-ui.card>
                 @endforeach
             </div>
@@ -168,7 +172,7 @@
                         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>
                     </span>
                     <h3 class="font-display text-lg font-bold text-ink">Espace médecin</h3>
-                    <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">Les médecins suivent leurs dossiers et les transmettent à la CNAMGS en ligne, étape par étape, en toute confidentialité.</p>
+                    <p class="mt-2 flex-1 text-base leading-relaxed text-ink-muted">Les médecins suivent leurs dossiers et les transmettent à la CNAMGS en ligne, étape par étape, en toute confidentialité.</p>
                     <a href="{{ route('login') }}" class="mt-4 font-semibold text-primary-600 hover:text-primary-700">Accéder à mon espace →</a>
                 </x-ui.card>
 
@@ -177,7 +181,7 @@
                         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
                     </span>
                     <h3 class="font-display text-lg font-bold text-ink">Suivi en temps réel</h3>
-                    <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">Suivez l'avancement de votre prise en charge avec votre numéro de dossier — de la transmission CNAMGS jusqu'à l'évacuation.</p>
+                    <p class="mt-2 flex-1 text-base leading-relaxed text-ink-muted">Suivez l'avancement de votre prise en charge avec votre numéro de dossier — de la transmission CNAMGS jusqu'à l'évacuation.</p>
                     <a href="{{ route('track.form') }}" class="mt-4 font-semibold text-primary-600 hover:text-primary-700">Suivre mon dossier →</a>
                 </x-ui.card>
 
@@ -186,7 +190,7 @@
                         <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
                     </span>
                     <h3 class="font-display text-lg font-bold text-ink">Assistant en ligne 24/7</h3>
-                    <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">Une question sur nos services, un devis ou une destination ? Notre assistant vous répond immédiatement.</p>
+                    <p class="mt-2 flex-1 text-base leading-relaxed text-ink-muted">Une question sur nos services, un devis ou une destination ? Notre assistant vous répond immédiatement.</p>
                     <button type="button" onclick="if(window.rsChatOpen){rsChatOpen()}else{location.href='{{ route('assistant.form') }}'}" class="mt-4 text-left font-semibold text-primary-600 hover:text-primary-700">Discuter maintenant →</button>
                 </x-ui.card>
             </div>
@@ -207,7 +211,7 @@
             @if ($sicks->count())
                 <div class="flex flex-wrap gap-3">
                     @foreach ($sicks as $sick)
-                        <span class="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink shadow-card">
+                        <span class="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-[15px] font-semibold text-ink shadow-card">
                             <svg class="h-4 w-4 text-primary-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>
                             {{ $sick->label }}
                         </span>
@@ -242,7 +246,7 @@
                             </div>
                             <div class="p-5">
                                 <div class="font-display text-lg font-bold text-ink">{{ $town->label }}</div>
-                                <div class="mt-1 text-sm text-ink-muted">{{ $town->country->label ?? '' }}</div>
+                                <div class="mt-1 text-[15px] text-ink-muted">{{ $town->country->label ?? '' }}</div>
                             </div>
                         </div>
                     @endforeach
@@ -278,7 +282,7 @@
                             <img class="h-full w-full object-cover transition duration-300 group-hover:scale-105" src="{{ $story['src'] }}" alt="Relief Services" loading="lazy">
                         @endif
                         <span class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ink/70 to-transparent"></span>
-                        <span class="absolute bottom-2 left-3 font-mono text-[10px] font-semibold uppercase tracking-wide text-white/90">{{ $story['type'] === 'video' ? 'Vidéo' : 'Photo' }}</span>
+                        <span class="absolute bottom-2 left-3 font-mono text-xs font-semibold uppercase tracking-wide text-white">{{ $story['type'] === 'video' ? 'Vidéo' : 'Photo' }}</span>
                     </button>
                 @endforeach
             </div>
@@ -359,12 +363,12 @@
                     ['« L\'assistance et le suivi de Relief Services m\'ont permis de trouver la meilleure destination pour soigner ma fille. »', 'JA', 'Jean Aliangha', 'Client · Tunis'],
                 ] as [$quote, $initials, $name, $role])
                     <x-ui.card padding="p-7" class="flex flex-col">
-                        <p class="flex-1 text-[15px] leading-relaxed text-ink">{{ $quote }}</p>
+                        <p class="flex-1 text-base leading-relaxed text-ink">{{ $quote }}</p>
                         <div class="mt-6 flex items-center gap-3">
                             <div class="flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 font-display text-sm font-bold text-white">{{ $initials }}</div>
                             <div>
                                 <div class="font-bold text-ink">{{ $name }}</div>
-                                <div class="text-xs text-ink-muted">{{ $role }}</div>
+                                <div class="text-sm text-ink-muted">{{ $role }}</div>
                             </div>
                         </div>
                     </x-ui.card>
