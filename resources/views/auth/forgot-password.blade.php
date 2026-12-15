@@ -28,7 +28,7 @@
             </label>
             <input type="email" id="email" name="email" value="{{ old('email') }}" required autofocus
                    autocomplete="email" placeholder="hello@example.com"
-                   class="w-full rounded-lg border-[1.5px] border-line-strong px-3.5 py-2.5 text-[15px] text-ink focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15">
+                   class="field">
             @error('email')
                 <p class="mt-1.5 text-sm text-accent-600">{{ $message }}</p>
             @enderror

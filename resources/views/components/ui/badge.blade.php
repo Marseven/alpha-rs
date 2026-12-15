@@ -15,4 +15,4 @@
     ];
     [$mapLabel, $classes] = $map[$status] ?? [$label ?? $status, 'text-ink-muted bg-canvas border-line'];
 @endphp
-<span {{ $attributes->merge(['class' => 'inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ' . $classes]) }}>{{ $label ?? $mapLabel }}</span>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-bold ' . $classes]) }}>{{ $label ?? $mapLabel }}</span>

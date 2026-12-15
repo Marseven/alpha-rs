@@ -7,6 +7,10 @@
 @tailwind utilities;
 
 @layer base {
+    :root {
+        accent-color: theme('colors.primary.600');
+    }
+
     body {
         @apply font-sans text-ink antialiased;
     }
@@ -14,12 +18,35 @@
     h1, h2, h3, h4, h5 {
         @apply font-display text-ink;
     }
+
+    ::selection {
+        @apply bg-primary-100 text-ink;
+    }
+
+    /* Aligned digits in amounts, dates and references. */
+    td, dd {
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 @layer components {
     /* Étiquette mono uppercase au-dessus des titres de section. */
     .eyebrow {
-        @apply font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-600;
+        @apply font-mono text-xs font-semibold uppercase tracking-[0.14em] text-primary-600;
+    }
+
+    /* Form fields: 16px so iOS Safari does not zoom on focus. */
+    .field {
+        @apply w-full rounded-lg border-[1.5px] border-line-strong bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15;
+    }
+    .field-file {
+        @apply file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-1.5 file:text-[15px] file:font-semibold file:text-primary-700 hover:file:bg-primary-100;
+    }
+    .field-label {
+        @apply mb-1.5 block text-[15px] font-semibold text-ink;
+    }
+    .field-error {
+        @apply mt-1.5 text-sm text-accent-700;
     }
 
     /* Filet dégradé marque (décoratif, ≤ 6px). */

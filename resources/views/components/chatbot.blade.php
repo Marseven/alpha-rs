@@ -38,8 +38,8 @@
 
         <div class="border-t border-line bg-white px-3 py-2">
             <div class="flex items-end gap-2">
-                <textarea id="rs-chat-input" rows="1" maxlength="1000" placeholder="Écrivez votre question…"
-                    class="max-h-28 w-full resize-none rounded-xl border-[1.5px] border-line-strong px-3 py-2 text-sm text-ink focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15"></textarea>
+                <textarea id="rs-chat-input" rows="1" maxlength="1000" placeholder="Écrivez votre question…" aria-label="Votre question"
+                    class="max-h-28 w-full resize-none rounded-xl border-[1.5px] border-line-strong px-3 py-2 text-base text-ink focus:border-primary-600 focus:ring-2 focus:ring-primary-600/15"></textarea>
                 <button type="button" onclick="rsChatSend()" id="rs-chat-send" aria-label="Envoyer"
                     class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary-600 text-white transition-colors hover:bg-primary-700 disabled:opacity-50">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>

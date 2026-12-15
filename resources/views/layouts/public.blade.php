@@ -65,9 +65,9 @@
 
     {{-- Topbar --}}
     <div class="bg-primary-900 text-primary-100">
-        <div class="mx-auto flex max-w-container items-center justify-between px-4 py-2 text-[13px] font-medium lg:px-6">
+        <div class="mx-auto flex max-w-container items-center justify-between gap-4 px-4 py-1.5 text-sm font-medium lg:px-6">
             <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-                <span class="inline-flex items-center gap-1.5">
+                <span class="hidden items-center gap-1.5 min-[420px]:inline-flex">
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                     Gabon · Congo · France
                 </span>
@@ -80,30 +80,41 @@
                     info@reliefservices.net
                 </span>
             </div>
-            <div class="flex items-center gap-5">
-                <a href="{{ route('faq') }}" class="hover:text-white">FAQ</a>
-                <a href="{{ route('track.form') }}" class="hover:text-white">Suivre mon dossier</a>
+            <div class="ml-auto flex items-center gap-5">
+                <a href="{{ route('faq') }}" class="inline-flex min-h-[32px] items-center hover:text-white">FAQ</a>
+                <a href="{{ route('track.form') }}" class="inline-flex min-h-[32px] items-center hover:text-white">Suivre mon dossier</a>
             </div>
         </div>
     </div>
 
     {{-- Nav --}}
+    @php
+        $navLinks = [
+            ['url' => route('home'), 'label' => 'Accueil', 'active' => request()->routeIs('home')],
+            ['url' => route('home') . '#services', 'label' => 'Nos services', 'active' => false],
+            ['url' => route('simulator'), 'label' => 'Simulateur', 'active' => request()->routeIs('simulator', 'simulation.show')],
+            ['url' => route('list-hospitals'), 'label' => 'Hôpitaux', 'active' => request()->routeIs('list-hospitals')],
+            ['url' => route('contact.form'), 'label' => 'Contact', 'active' => request()->routeIs('contact.form')],
+        ];
+        // Red belongs to the page's own main action (hero, form submit), so the header CTA stays blue;
+        // it is hidden on the quote page, which already is the quote.
+        $showQuoteCta = ! request()->routeIs('quote');
+    @endphp
     <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-        <nav class="mx-auto flex max-w-container items-center justify-between px-4 py-3 lg:px-6">
-            <a href="{{ route('home') }}" class="flex items-center gap-3">
-                <img src="{{ asset('images/LogoRSA.png') }}" alt="Relief Services" class="h-11 w-auto">
-                <span class="font-display text-lg font-extrabold text-ink">Relief Services</span>
+        <nav class="mx-auto flex max-w-container items-center justify-between gap-3 px-4 py-3 lg:px-6" aria-label="Navigation principale">
+            <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <img src="{{ asset('images/LogoRSA.png') }}" alt="" class="h-10 w-auto sm:h-11">
+                <span class="whitespace-nowrap font-display text-base font-extrabold text-ink sm:text-lg">Relief Services</span>
             </a>
 
-            <div class="hidden items-center gap-7 text-[15px] font-semibold text-ink lg:flex">
-                <a href="{{ route('home') }}" class="text-primary-600">Accueil</a>
-                <a href="{{ route('home') }}#services" class="hover:text-primary-600">Nos services</a>
-                <a href="{{ route('simulator') }}" class="hover:text-primary-600">Simulateur</a>
-                <a href="{{ route('list-hospitals') }}" class="hover:text-primary-600">Hôpitaux</a>
-                <a href="{{ route('contact.form') }}" class="hover:text-primary-600">Contact</a>
+            <div class="hidden items-center gap-7 text-base font-semibold text-ink lg:flex">
+                @foreach ($navLinks as $link)
+                    <a href="{{ $link['url'] }}" @if ($link['active']) aria-current="page" @endif
+                       class="py-2 transition-colors {{ $link['active'] ? 'text-primary-600' : 'hover:text-primary-600' }}">{{ $link['label'] }}</a>
+                @endforeach
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex flex-none items-center gap-2 sm:gap-3">
                 @auth
                     @if (auth()->user()->isPlatformAdmin())
                         <x-ui.button variant="outline" href="{{ url('/admin/dashboard') }}" class="hidden sm:inline-flex">Administration</x-ui.button>
@@ -113,31 +124,37 @@
                 @else
                     <x-ui.button variant="outline" href="{{ route('login') }}" class="hidden sm:inline-flex">Espace client</x-ui.button>
                 @endauth
-                <x-ui.button variant="accent" href="{{ route('quote') }}">Demander un devis</x-ui.button>
+                @if ($showQuoteCta)
+                    <x-ui.button variant="primary" href="{{ route('quote') }}" class="px-4 sm:px-5">
+                        <span class="sm:hidden">Devis</span>
+                        <span class="hidden sm:inline">Demander un devis</span>
+                    </x-ui.button>
+                @endif
 
                 {{-- Mobile menu toggle --}}
-                <button type="button" onclick="document.getElementById('mobile-menu').classList.toggle('hidden')" class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden" aria-label="Menu">
-                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <button type="button" aria-controls="mobile-menu" aria-expanded="false" aria-label="Menu"
+                        onclick="const m=document.getElementById('mobile-menu');m.classList.toggle('hidden');this.setAttribute('aria-expanded', String(!m.classList.contains('hidden')))"
+                        class="inline-flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
             </div>
         </nav>
 
         {{-- Mobile menu panel --}}
         <div id="mobile-menu" class="hidden border-t border-line bg-white lg:hidden">
-            <div class="mx-auto flex max-w-container flex-col px-4 py-2 text-[15px] font-semibold text-ink">
-                <a href="{{ route('home') }}" class="py-2.5">Accueil</a>
-                <a href="{{ route('home') }}#services" class="py-2.5">Nos services</a>
-                <a href="{{ route('simulator') }}" class="py-2.5">Simulateur</a>
-                <a href="{{ route('list-hospitals') }}" class="py-2.5">Hôpitaux</a>
-                <a href="{{ route('contact.form') }}" class="py-2.5">Contact</a>
+            <div class="mx-auto flex max-w-container flex-col px-4 py-2 text-base font-semibold text-ink">
+                @foreach ($navLinks as $link)
+                    <a href="{{ $link['url'] }}" @if ($link['active']) aria-current="page" @endif
+                       class="flex min-h-[44px] items-center {{ $link['active'] ? 'text-primary-600' : '' }}">{{ $link['label'] }}</a>
+                @endforeach
                 @auth
                     @if (auth()->user()->isPlatformAdmin())
-                        <a href="{{ url('/admin/dashboard') }}" class="py-2.5 text-primary-600">Administration</a>
+                        <a href="{{ url('/admin/dashboard') }}" class="flex min-h-[44px] items-center text-primary-600">Administration</a>
                     @else
-                        <a href="{{ route('profil') }}" class="py-2.5 text-primary-600">Mon espace</a>
+                        <a href="{{ route('profil') }}" class="flex min-h-[44px] items-center text-primary-600">Mon espace</a>
                     @endif
                 @else
-                    <a href="{{ route('login') }}" class="py-2.5 text-primary-600">Espace client</a>
+                    <a href="{{ route('login') }}" class="flex min-h-[44px] items-center text-primary-600">Espace client</a>
                 @endauth
             </div>
         </div>
@@ -159,12 +176,12 @@
                     <img src="{{ asset('images/LogoRSA.png') }}" alt="Relief Services" class="h-10 w-auto">
                     <span class="font-display text-lg font-extrabold text-white">Relief Services</span>
                 </div>
-                <p class="text-sm leading-relaxed text-primary-200">Assistance médicale et évacuation sanitaire depuis le Gabon : du devis jusqu'au retour, en toute confiance.</p>
+                <p class="text-[15px] leading-relaxed text-primary-200">Assistance médicale et évacuation sanitaire depuis le Gabon : du devis jusqu'au retour, en toute confiance.</p>
             </div>
 
             <div>
                 <div class="eyebrow mb-4 text-primary-300">Navigation</div>
-                <ul class="space-y-2.5 text-sm">
+                <ul class="space-y-2.5 text-[15px]">
                     <li><a href="{{ route('home') }}" class="hover:text-white">Accueil</a></li>
                     <li><a href="{{ route('simulator') }}" class="hover:text-white">Simulateur</a></li>
                     <li><a href="{{ route('list-hospitals') }}" class="hover:text-white">Hôpitaux partenaires</a></li>
@@ -175,7 +192,7 @@
 
             <div>
                 <div class="eyebrow mb-4 text-primary-300">Nos bureaux</div>
-                <ul class="space-y-2 text-sm text-primary-200">
+                <ul class="space-y-2 text-[15px] text-primary-200">
                     @foreach (config('relief.offices') as $office)
                         <li>
                             <span class="font-semibold text-white">{{ $office['city'] }}</span>
@@ -192,7 +209,7 @@
 
             <div>
                 <div class="eyebrow mb-4 text-primary-300">Informations</div>
-                <ul class="space-y-2.5 text-sm">
+                <ul class="space-y-2.5 text-[15px]">
                     <li><a href="{{ route('faq') }}" class="hover:text-white">FAQ</a></li>
                     <li><a href="{{ route('cgu') }}" class="hover:text-white">Conditions générales</a></li>
                     <li><a href="{{ route('pc') }}" class="hover:text-white">Politique de confidentialité</a></li>
@@ -200,7 +217,7 @@
             </div>
         </div>
         <div class="border-t border-white/10">
-            <div class="mx-auto max-w-container px-4 py-5 text-center text-xs text-primary-300 lg:px-6">
+            <div class="mx-auto max-w-container px-4 py-5 text-center text-sm text-primary-300 lg:px-6">
                 © {{ date('Y') }} Relief Services. Tous droits réservés.
             </div>
         </div>

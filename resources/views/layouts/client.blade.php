@@ -38,8 +38,8 @@
             <nav class="flex-1 space-y-1 px-3 py-5">
                 @foreach ($navItems as $item)
                     @php $active = Route::has($item['route']) && request()->routeIs($item['route']); @endphp
-                    <a href="{{ Route::has($item['route']) ? route($item['route']) : '#' }}"
-                       class="relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors {{ $active ? 'bg-white/[.12] text-white' : 'text-primary-200 hover:bg-white/[.06] hover:text-white' }}">
+                    <a href="{{ Route::has($item['route']) ? route($item['route']) : '#' }}" @if ($active) aria-current="page" @endif
+                       class="relative flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors {{ $active ? 'bg-white/[.12] text-white' : 'text-primary-200 hover:bg-white/[.06] hover:text-white' }}">
                         @if ($active)<span class="absolute left-0 top-1/2 h-6 -translate-y-1/2 rounded-r bg-[#2E9BE8]" style="width:3px"></span>@endif
                         <svg class="h-5 w-5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $item['icon'] }}"/></svg>
                         {{ $item['label'] }}
@@ -53,13 +53,13 @@
                         {{ strtoupper(mb_substr(auth()->user()->name ?? 'U', 0, 1)) }}
                     </div>
                     <div class="min-w-0">
-                        <div class="truncate text-sm font-semibold text-white">{{ auth()->user()->name ?? '' }}</div>
-                        <div class="truncate text-xs text-primary-300">{{ auth()->user()->email ?? '' }}</div>
+                        <div class="truncate text-[15px] font-semibold text-white">{{ auth()->user()->name ?? '' }}</div>
+                        <div class="truncate text-sm text-primary-300">{{ auth()->user()->email ?? '' }}</div>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}" class="mt-1">
                     @csrf
-                    <button type="submit" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-primary-200 transition-colors hover:bg-white/[.06] hover:text-white">
+                    <button type="submit" class="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold text-primary-200 transition-colors hover:bg-white/[.06] hover:text-white">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
                         Se déconnecter
                     </button>
@@ -70,24 +70,31 @@
         {{-- Main --}}
         <div class="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64">
             {{-- Topbar --}}
-            <header class="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:px-8">
-                <div class="flex items-center gap-3">
-                    <button type="button" onclick="document.getElementById('client-sidebar').classList.toggle('hidden');document.getElementById('client-sidebar').classList.toggle('flex')" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden" aria-label="Menu">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            {{-- The page title and the single "Nouvelle demande" CTA live here, not in each page. --}}
+            <header class="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:px-8">
+                <div class="flex min-w-0 items-center gap-3">
+                    <button type="button" aria-controls="client-sidebar" aria-expanded="false" aria-label="Menu"
+                            onclick="const s=document.getElementById('client-sidebar');s.classList.toggle('hidden');s.classList.toggle('flex');this.setAttribute('aria-expanded', String(!s.classList.contains('hidden')))"
+                            class="inline-flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-line-strong text-ink lg:hidden">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
-                    <h1 class="font-display text-lg font-bold text-ink">@yield('page_title', 'Espace client')</h1>
+                    <h1 class="truncate font-display text-lg font-bold text-ink">@yield('page_title', 'Espace client')</h1>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-none items-center gap-2">
                     @if (auth()->check() && auth()->user()->isPlatformAdmin())
-                        <a href="{{ url('/admin/dashboard') }}" class="hidden sm:block"><x-ui.button variant="outline">Espace admin</x-ui.button></a>
+                        <x-ui.button variant="outline" href="{{ url('/admin/dashboard') }}" class="hidden sm:inline-flex">Espace admin</x-ui.button>
                     @endif
-                    <a href="{{ route('quote') }}" class="hidden sm:block"><x-ui.button variant="accent">Nouvelle demande</x-ui.button></a>
+                    <x-ui.button variant="accent" href="{{ route('quote') }}" class="px-3 sm:px-5" aria-label="Nouvelle demande">
+                        <svg class="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        <span class="hidden sm:inline">Nouvelle demande</span>
+                    </x-ui.button>
                 </div>
             </header>
 
             @include('layouts.flash')
 
-            <main class="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+            {{-- Extra bottom room on small screens so the assistant button never hides the last row. --}}
+            <main class="flex-1 px-4 pb-24 pt-6 lg:px-8 lg:py-8">
                 @yield('content')
                 {{ $slot ?? '' }}
             </main>

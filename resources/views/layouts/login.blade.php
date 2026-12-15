@@ -81,7 +81,7 @@
                     </div>
                 </div>
 
-                <p class="mt-6 text-center text-xs text-ink-faint">
+                <p class="mt-6 text-center text-sm text-ink-muted">
                     Besoin d'aide ?
                     <a href="{{ route('contact.form') }}" class="font-semibold text-primary-600 hover:text-primary-700">Contactez-nous</a>
                 </p>

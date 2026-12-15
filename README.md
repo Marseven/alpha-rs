@@ -29,8 +29,8 @@ php artisan key:generate
 # Configurer la base de données et les passerelles de paiement dans .env
 php artisan migrate
 
-npm install
-npm run build      # ou: npm run dev (serveur de dev Vite)
+pnpm install
+pnpm build         # ou: pnpm dev (serveur de dev Vite)
 php artisan serve
 ```
 
@@ -102,7 +102,7 @@ prod : `APP_DEBUG=false` + secrets renseignés. Vérifier que
 `public/upload/.htaccess` est déployé (blocage d'exécution). Détails :
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/ONBOARDING.md`](docs/ONBOARDING.md).
 
-> Après une modif front, committer `public/build/` (regénéré par `npm run build`).
+> Après une modif front, committer `public/build/` (regénéré par `pnpm build`).
 
 ## CI
 
