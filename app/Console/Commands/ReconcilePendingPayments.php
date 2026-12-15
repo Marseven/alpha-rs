@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\SettlementOutcome;
+use App\Models\Payment;
 use App\Repositories\PaymentRepository;
 use App\Services\Payments\PaymentSettlementService;
 use Illuminate\Console\Command;
@@ -21,8 +22,11 @@ final class ReconcilePendingPayments extends Command
     /** Let the webhook arrive first (PVit suggests ~3 minutes). */
     private const GRACE_MINUTES = 3;
 
-    /** A mobile money payment still unconfirmed after this is dead. */
+    /** A mobile money payment PVit still cannot confirm after this is dead. */
     private const EXPIRY_HOURS = 24;
+
+    /** Upper bound when PVit cannot be asked at all, so the backlog stays bounded. */
+    private const OUTAGE_EXPIRY_HOURS = 24 * 7;
 
     /** Stop starting new inquiries after this, so a slow PVit cannot pile up runs. */
     private const TIME_BUDGET_SECONDS = 240;
@@ -43,13 +47,10 @@ final class ReconcilePendingPayments extends Command
                 break;
             }
 
-            $label = $settlement->settle($payment->reference)->value;
-
-            if ($label === SettlementOutcome::NotConfirmed->value
-                && $payment->created_at->lt(now()->subHours(self::EXPIRY_HOURS))
-                && $settlement->expire($payment)) {
-                $label = 'expired';
-            }
+            $outcome = $settlement->settle($payment->reference);
+            $label = $this->isOverdue($payment, $outcome) && $settlement->expire($payment)
+                ? 'expired'
+                : $outcome->value;
 
             $counts[$label] = ($counts[$label] ?? 0) + 1;
         }
@@ -58,5 +59,17 @@ final class ReconcilePendingPayments extends Command
         $this->info($pending->count() . ' paiement(s) vérifié(s) ' . json_encode($counts));
 
         return self::SUCCESS;
+    }
+
+    /** A late webhook can still credit an expired payment (EXPIRED -> PAID). */
+    private function isOverdue(Payment $payment, SettlementOutcome $outcome): bool
+    {
+        $hours = match ($outcome) {
+            SettlementOutcome::NotConfirmed => self::EXPIRY_HOURS,
+            SettlementOutcome::ProviderUnavailable => self::OUTAGE_EXPIRY_HOURS,
+            default => null,
+        };
+
+        return $hours !== null && $payment->created_at->lt(now()->subHours($hours));
     }
 }

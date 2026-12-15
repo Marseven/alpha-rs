@@ -9,6 +9,7 @@ use App\Enums\SettlementOutcome;
 use App\Mail\QuoteAdminMessage;
 use App\Mail\QuoteMessage;
 use App\Models\Payment;
+use App\Repositories\PaymentRepository;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\PaymentSettlementService;
 use App\Services\Payments\PaymentVerificationResult;
@@ -35,7 +36,7 @@ class PaymentSettlementServiceTest extends TestCase
 
     private function service(): PaymentSettlementService
     {
-        return new PaymentSettlementService($this->provider);
+        return new PaymentSettlementService($this->provider, new PaymentRepository());
     }
 
     private function pendingQuotePayment(string $reference, string $amount = '100'): Payment
@@ -108,6 +109,15 @@ class PaymentSettlementServiceTest extends TestCase
         $this->provider->result = PaymentVerificationResult::failed('ambiguous', 'RSAMBIGUOUS');
 
         $this->assertSame(SettlementOutcome::NotConfirmed, $this->service()->settle('RSAMBIGUOUS'));
+        $this->assertSame(PaymentStatus::Pending->value, (int) $payment->refresh()->status);
+    }
+
+    public function test_unavailable_provider_is_told_apart_from_an_unconfirmed_payment(): void
+    {
+        $payment = $this->pendingQuotePayment('RSDOWN');
+        $this->provider->result = PaymentVerificationResult::unavailable('RSDOWN');
+
+        $this->assertSame(SettlementOutcome::ProviderUnavailable, $this->service()->settle('RSDOWN'));
         $this->assertSame(PaymentStatus::Pending->value, (int) $payment->refresh()->status);
     }
 

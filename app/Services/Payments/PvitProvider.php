@@ -28,7 +28,11 @@ final class PvitProvider implements PaymentProviderInterface
         } catch (PvitException $e) {
             Log::warning('PVit status inquiry failed', ['reference' => $reference, 'reason' => $e->reason, 'error' => $e->getMessage()]);
 
-            return PaymentVerificationResult::failed($e->reason, $reference);
+            // A 404 is PVit's answer about this transaction; transport, credential,
+            // configuration and other HTTP errors say nothing about it.
+            return $e->isNotFound()
+                ? PaymentVerificationResult::failed('not_found', $reference)
+                : PaymentVerificationResult::unavailable($reference);
         }
 
         if (($body['merchant_reference_id'] ?? null) !== $reference) {

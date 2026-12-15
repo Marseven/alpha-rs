@@ -11,7 +11,7 @@ use App\Models\Quote;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Read access to payments, always scoped to who may see them. */
+/** Data access for payments; customer-facing reads are scoped to their owner. */
 final class PaymentRepository
 {
     /**
@@ -75,5 +75,26 @@ final class PaymentRepository
             ->orderBy('id')
             ->limit($limit)
             ->get();
+    }
+
+    public function findByReference(string $reference): ?Payment
+    {
+        return Payment::where('reference', $reference)->first();
+    }
+
+    /** Re-read the row under a write lock; call inside a transaction. */
+    public function lockForUpdate(Payment $payment): ?Payment
+    {
+        return Payment::whereKey($payment->getKey())->lockForUpdate()->first();
+    }
+
+    /** The folder or quote a payment pays for. */
+    public function entityOf(Payment $payment): Folder|Quote|null
+    {
+        if ($payment->folder_id) {
+            return Folder::find($payment->folder_id);
+        }
+
+        return $payment->quote_id ? Quote::find($payment->quote_id) : null;
     }
 }

@@ -11,6 +11,8 @@ enum SettlementOutcome: string
     case AlreadySettled = 'already_settled';
     case Declined = 'declined';
     case NotConfirmed = 'not_confirmed';
+    /** The PSP could not be asked (outage, credentials): nothing is concluded. */
+    case ProviderUnavailable = 'provider_unavailable';
     case AmountMismatch = 'amount_mismatch';
     case UnknownReference = 'unknown_reference';
     case InvalidState = 'invalid_state';

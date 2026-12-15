@@ -14,9 +14,19 @@ use Throwable;
  */
 final class PvitException extends RuntimeException
 {
-    public function __construct(string $message, public readonly string $reason, ?Throwable $previous = null)
-    {
+    public function __construct(
+        string $message,
+        public readonly string $reason,
+        ?Throwable $previous = null,
+        public readonly ?int $httpStatus = null,
+    ) {
         parent::__construct($message, 0, $previous);
+    }
+
+    /** PVit answered that it does not know the transaction. */
+    public function isNotFound(): bool
+    {
+        return $this->reason === 'gateway' && $this->httpStatus === 404;
     }
 
     /** @param  list<string>  $missing */
@@ -41,6 +51,6 @@ final class PvitException extends RuntimeException
     {
         $safeBody = (string) preg_replace('/\d{6,}/', '******', $body);
 
-        return new self("PVit {$operation} rejected (HTTP {$status}): {$safeBody}", 'gateway');
+        return new self("PVit {$operation} rejected (HTTP {$status}): {$safeBody}", 'gateway', null, $status);
     }
 }

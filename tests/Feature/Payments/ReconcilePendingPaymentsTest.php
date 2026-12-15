@@ -149,4 +149,29 @@ class ReconcilePendingPaymentsTest extends TestCase
 
         $this->assertSame(2, $statusCalls);
     }
+
+    /** Code review: an outage must not expire payments a client may have paid. */
+    public function test_a_payment_is_not_expired_while_pvit_is_unavailable(): void
+    {
+        $payment = $this->pendingPayment('RSOUTAGE', 60 * 25);
+        Http::fake(fn (Request $request) => str_contains($request->url(), '/renew-secret')
+            ? $this->secretResponse()
+            : Http::response(['message' => 'Service unavailable'], 503));
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertSame(PaymentStatus::Pending->value, (int) $payment->refresh()->status);
+    }
+
+    public function test_a_payment_unconfirmed_for_a_week_is_expired_even_during_an_outage(): void
+    {
+        $payment = $this->pendingPayment('RSOLDOUTAGE', 60 * 24 * 8);
+        Http::fake(fn (Request $request) => str_contains($request->url(), '/renew-secret')
+            ? $this->secretResponse()
+            : Http::response(['message' => 'Service unavailable'], 503));
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertSame(PaymentStatus::Cancelled->value, (int) $payment->refresh()->status);
+    }
 }

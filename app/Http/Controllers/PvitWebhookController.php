@@ -32,7 +32,8 @@ final class PvitWebhookController extends Controller
             ]),
             SettlementOutcome::UnknownReference => response()->json(['message' => 'Unknown reference'], 404),
             // Not confirmed yet: PVit may retry, payments:reconcile will in any case.
-            SettlementOutcome::NotConfirmed => response()->json(['message' => 'Not confirmed'], 503),
+            SettlementOutcome::NotConfirmed,
+            SettlementOutcome::ProviderUnavailable => response()->json(['message' => 'Not confirmed'], 503),
             SettlementOutcome::AmountMismatch => response()->json(['message' => 'Amount mismatch'], 422),
             SettlementOutcome::InvalidState => response()->json(['message' => 'Invalid state'], 409),
         };

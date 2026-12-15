@@ -5,13 +5,16 @@ namespace App\Services\Payments;
 /**
  * Normalised outcome of a server-to-server payment inquiry.
  *
- * Three cases: paid (successful), declined (the PSP reports a final failure)
- * and failed (could not confirm yet: pending, ambiguous, transport error,
- * missing configuration — the payment must stay pending).
+ * Four cases: paid (successful), declined (the PSP reports a final failure),
+ * failed (the PSP answered but cannot confirm yet: pending, ambiguous, unknown)
+ * and unavailable (the PSP could not be asked: outage, credentials,
+ * configuration). Only paid and declined change a payment.
  */
 class PaymentVerificationResult
 {
     public const STATUS_DECLINED = 'declined';
+
+    public const STATUS_UNAVAILABLE = 'unavailable';
 
     public function __construct(
         public bool $successful,
@@ -36,6 +39,16 @@ class PaymentVerificationResult
     public static function failed(?string $status = 'unverified', ?string $reference = null): self
     {
         return new self(false, 0.0, $reference, $status);
+    }
+
+    public static function unavailable(?string $reference = null): self
+    {
+        return new self(false, 0.0, $reference, self::STATUS_UNAVAILABLE);
+    }
+
+    public function isUnavailable(): bool
+    {
+        return ! $this->successful && $this->status === self::STATUS_UNAVAILABLE;
     }
 
     public function isDeclined(): bool
