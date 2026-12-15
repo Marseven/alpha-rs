@@ -9,9 +9,11 @@ use App\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\Security\CreatesDomainData;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -258,5 +260,69 @@ class PvitGatewayTest extends TestCase
         $all = implode("\n", $logged);
         $this->assertStringNotContainsString($this->pvitSecret, $all);
         $this->assertStringNotContainsString('rotation-password', $all);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function settledQuoteStatuses(): array
+    {
+        return ['paid' => [5], 'processed' => [6]];
+    }
+
+    /** Security review: a settled quote must not be charged (and regressed) again. */
+    #[DataProvider('settledQuoteStatuses')]
+    public function test_a_settled_quote_is_not_charged_again(int $status): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+        $quote->status = $status;
+        $quote->save();
+
+        $this->actingAs($owner)
+            ->from('/quote/payment/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect('/quote/payment/' . $quote->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+    }
+
+    /** Security review: two simultaneous clicks must not open two charges. */
+    public function test_a_concurrent_click_does_not_open_a_second_charge(): void
+    {
+        $this->fakeHappyPath();
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+        $inFlight = Cache::lock('payment:init:quote:' . $quote->id, 30);
+        $this->assertTrue($inFlight->get());
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, Payment::count());
+        $inFlight->release();
+    }
+
+    /** Security review: PVit error bodies may echo the payer's number. */
+    public function test_a_phone_number_in_a_pvit_error_is_not_logged(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+            $logged[] = $e->message . ' ' . json_encode($e->context);
+        });
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => Http::response(['status' => 'FAILED', 'message' => 'Account 074123456 is blocked'], 422),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+
+        $all = implode("\n", $logged);
+        $this->assertStringContainsString('HTTP 422', $all);
+        $this->assertStringNotContainsString('074123456', $all);
     }
 }

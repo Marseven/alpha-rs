@@ -27,6 +27,9 @@ final class PvitGateway implements PaymentGateway
     /** Seconds a checkout link is reused, so a double click opens one charge. */
     private const LINK_TTL = 900;
 
+    /** Seconds one initiation may hold its entity lock (PVit timeouts included). */
+    private const INIT_LOCK_TTL = 60;
+
     public function __construct(
         private readonly PvitClient $client,
         private readonly PaymentRepository $payments,
@@ -44,6 +47,27 @@ final class PvitGateway implements PaymentGateway
             return PaymentInitiation::failed('amount');
         }
 
+        if (in_array((int) $entity->status, PaymentSettlementService::SETTLED_ENTITY_STATUSES, true)) {
+            Log::warning('PVit charge refused: already paid', ['trace' => $trace, 'type' => $type, 'entity_id' => $entity->id]);
+
+            return PaymentInitiation::failed('already_paid');
+        }
+
+        // Two simultaneous clicks would both miss the link cache below.
+        $lock = Cache::lock("payment:init:{$type}:{$entity->id}", self::INIT_LOCK_TTL);
+        if (! $lock->get()) {
+            return PaymentInitiation::failed('busy');
+        }
+
+        try {
+            return $this->start($type, $entity, $amount, $trace);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function start(string $type, Folder|Quote $entity, float $amount, string $trace): PaymentInitiation
+    {
         $pending = $this->payments->latestPendingFor($type, (int) $entity->id, $amount);
         $cachedLink = $pending ? Cache::get($this->linkKey($pending->reference)) : null;
         if (is_string($cachedLink)) {

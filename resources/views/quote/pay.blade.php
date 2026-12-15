@@ -14,7 +14,7 @@
     ];
     $st = App\Http\Controllers\Controller::status($quote->status);
     $pill = $st ? ($statusStyles[$st['type']] ?? $statusStyles['secondary']) : $statusStyles['secondary'];
-    $isPaid = (int) $quote->status === STATUT_PAID;
+    $isPaid = in_array((int) $quote->status, [STATUT_PAID, STATUT_DO], true);
 @endphp
 
 @section('content')

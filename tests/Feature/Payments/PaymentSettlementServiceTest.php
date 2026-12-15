@@ -152,4 +152,39 @@ class PaymentSettlementServiceTest extends TestCase
         $this->assertSame(SettlementOutcome::InvalidState, $this->service()->settle('RSCANCEL'));
         $this->assertSame(4, (int) $payment->refresh()->status);
     }
+
+    /** Security review: a client who pays after our 24 h expiry is still credited. */
+    public function test_expired_payment_confirmed_later_is_paid(): void
+    {
+        $payment = $this->pendingQuotePayment('RSLATEPAY');
+        $this->assertTrue($this->service()->expire($payment));
+        $this->provider->result = PaymentVerificationResult::paid(100, 'RSLATEPAY');
+
+        $this->assertSame(SettlementOutcome::Paid, $this->service()->settle('RSLATEPAY'));
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->quote()->first()->status);
+    }
+
+    public function test_expired_payment_declined_later_stays_cancelled(): void
+    {
+        $payment = $this->pendingQuotePayment('RSLATENO');
+        $this->service()->expire($payment);
+        $this->provider->result = PaymentVerificationResult::declined('RSLATENO');
+
+        $this->assertSame(SettlementOutcome::AlreadySettled, $this->service()->settle('RSLATENO'));
+        $this->assertSame(PaymentStatus::Cancelled->value, (int) $payment->refresh()->status);
+    }
+
+    /** Security review: a payment never moves a processed quote back to paid. */
+    public function test_settlement_does_not_regress_a_processed_quote(): void
+    {
+        $payment = $this->pendingQuotePayment('RSPROCESSED');
+        $quote = $payment->quote()->first();
+        $quote->status = 6; // STATUT_DO
+        $quote->save();
+        $this->provider->result = PaymentVerificationResult::paid(100, 'RSPROCESSED');
+
+        $this->assertSame(SettlementOutcome::Paid, $this->service()->settle('RSPROCESSED'));
+        $this->assertSame(6, (int) $quote->refresh()->status);
+    }
 }

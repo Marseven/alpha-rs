@@ -19,11 +19,19 @@ use Illuminate\Support\Facades\Log;
  * What triggers it (the PSP webhook, the reconciliation command) is never
  * trusted: PVit does not sign its callbacks, so the status and the amount
  * always come from a server-to-server inquiry. Transitions are PENDING -> PAID
- * and PENDING -> REFUSED only; a replay is a no-op, and the row is locked so
- * two concurrent notifications cannot both settle it.
+ * and PENDING -> REFUSED, plus EXPIRED -> PAID when PVit confirms a payment
+ * made after our expiry; a replay is a no-op, and the row is locked so two
+ * concurrent notifications cannot both settle it.
  */
 final class PaymentSettlementService
 {
+    /**
+     * Folder/quote statuses a payment must never overwrite: STATUT_PAID (5)
+     * and STATUT_DO (6, processed). Literal values: the STATUT_* define()s are
+     * only loaded with the HTTP controllers, not in the console.
+     */
+    public const SETTLED_ENTITY_STATUSES = [5, 6];
+
     public function __construct(private readonly PaymentProviderInterface $provider)
     {
     }
@@ -114,6 +122,10 @@ final class PaymentSettlementService
             return SettlementOutcome::AlreadySettled;
         }
 
+        if ($this->isExpired($payment)) {
+            return null; // the client may still pay a link we gave up on
+        }
+
         if ($status !== PaymentStatus::Pending->value) {
             Log::warning('Payment settlement: payment is not pending', [
                 'reference' => $payment->reference,
@@ -137,8 +149,12 @@ final class PaymentSettlementService
         return DB::transaction(function () use ($payment, $to, $apply) {
             $locked = Payment::whereKey($payment->getKey())->lockForUpdate()->first();
 
-            if (! $locked || (int) $locked->status !== PaymentStatus::Pending->value) {
+            if (! $locked || ! $this->canMove($locked, $to)) {
                 return false;
+            }
+
+            if ($this->isExpired($locked)) {
+                Log::warning('Payment confirmed after its expiry', ['reference' => $locked->reference]);
             }
 
             $apply($locked);
@@ -151,6 +167,19 @@ final class PaymentSettlementService
 
             return true;
         });
+    }
+
+    /** PENDING moves anywhere; an expired payment can only be paid. */
+    private function canMove(Payment $payment, PaymentStatus $to): bool
+    {
+        return (int) $payment->status === PaymentStatus::Pending->value
+            || ($to === PaymentStatus::Paid && $this->isExpired($payment));
+    }
+
+    /** Cancelled by payments:reconcile (legacy cancellations have no expiry date). */
+    private function isExpired(Payment $payment): bool
+    {
+        return (int) $payment->status === PaymentStatus::Cancelled->value && $payment->expired_at !== null;
     }
 
     /**
@@ -170,9 +199,18 @@ final class PaymentSettlementService
             return;
         }
 
-        if ((int) $entity->status !== PaymentStatus::Paid->value) {
-            $entity->status = PaymentStatus::Paid->value;
-            $entity->save();
+        if (in_array((int) $entity->status, self::SETTLED_ENTITY_STATUSES, true)) {
+            // Already paid or processed: never regress it; a second payment
+            // for the same record needs a human look (refund).
+            Log::critical('Payment settled for a record already paid or processed', [
+                'reference' => $payment->reference,
+                'entity_status' => (int) $entity->status,
+            ]);
+
+            return;
         }
+
+        $entity->status = PaymentStatus::Paid->value;
+        $entity->save();
     }
 }
