@@ -24,14 +24,8 @@ class UserController extends Controller
             $somme += $payment->amount;
         }
 
-        foreach ($user->payments as $payment) {
-            $delais = Controller::delais_hour($payment->created_at);
-            if ($delais >= 1) {
-                if ($payment->status == STATUT_PENDING) {
-                    $payment->delete();
-                }
-            }
-        }
+        // Pending payments are no longer deleted here: a late PVit webhook must
+        // still find its payment; payments:reconcile settles or expires them.
 
         $services = Service::all();
         $countries = Country::all();
