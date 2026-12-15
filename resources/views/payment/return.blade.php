@@ -15,6 +15,8 @@
     $entity = $folder ?? $quote;
     $entityLabel = $folder ? 'Dossier médical N°' . $folder->id : 'Devis N°' . $quote->id;
     $retryUrl = $quote ? url('quote/payment/' . $quote->id) : route('profil');
+    $amount = number_format((float) $payment->amount, 0, ',', ' ') . ' XAF';
+    $paidAt = $payment->paid_at ? \Illuminate\Support\Carbon::parse($payment->paid_at)->format('d/m/Y H:i') : '—';
 @endphp
 
 @section('title', $heading)
@@ -26,9 +28,9 @@
             <h1 class="mt-3 font-display text-3xl font-extrabold text-ink sm:text-4xl">{{ $heading }}</h1>
 
             @if ($state === 'paid')
-                <p class="mt-3 text-ink-muted">Votre paiement a bien été reçu. Un reçu récapitulatif est disponible ci-dessous.</p>
+                <p class="mt-3 text-base text-ink-muted">Votre paiement a bien été reçu. Un reçu récapitulatif est disponible ci-dessous.</p>
             @elseif ($state === 'pending')
-                <p class="mt-3 text-ink-muted">
+                <p class="mt-3 text-base text-ink-muted">
                     @if ($issue === 'echec')
                         PVit signale que le paiement n'a pas abouti. Nous attendons sa confirmation définitive avant de mettre à jour votre dossier.
                     @else
@@ -36,7 +38,7 @@
                     @endif
                 </p>
             @else
-                <p class="mt-3 text-ink-muted">Votre opérateur n'a pas confirmé ce paiement. Vous pouvez réessayer depuis votre espace client.</p>
+                <p class="mt-3 text-base text-ink-muted">Votre opérateur n'a pas confirmé ce paiement. Vous pouvez réessayer depuis votre espace client.</p>
             @endif
 
             <x-ui.card class="mt-6" padding="p-0">
@@ -45,32 +47,32 @@
                     <div class="flex items-center gap-4">
                         @if ($state === 'paid')
                             <div class="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-success-50 text-success-600">
-                                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                <svg class="h-6 w-6" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                             </div>
                         @endif
                         <div>
                             <div class="font-display text-lg font-bold text-ink">{{ $entityLabel }}</div>
-                            <div class="font-mono text-[13px] text-primary-600">{{ $entity->reference }}</div>
+                            <div class="font-mono text-sm text-primary-600">{{ $entity->reference }}</div>
                         </div>
                     </div>
                     <div class="sm:text-right">
-                        <div class="text-sm font-semibold text-ink">{{ $entity->firstname }} {{ $entity->lastname }}</div>
-                        <div class="text-sm text-ink-muted">{{ $entity->email }}</div>
+                        <div class="text-base font-semibold text-ink">{{ $entity->firstname }} {{ $entity->lastname }}</div>
+                        <div class="text-base text-ink-muted">{{ $entity->email }}</div>
                     </div>
                 </div>
 
                 {{-- Détails --}}
                 <div class="grid gap-6 p-6 sm:grid-cols-3">
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Date</div>
-                        <div class="mt-1 text-sm font-semibold text-ink">{{ $payment->created_at }}</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Date</div>
+                        <div class="mt-1 text-base font-semibold text-ink">{{ $payment->created_at?->format('d/m/Y H:i') }}</div>
                     </div>
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Référence du paiement</div>
-                        <div class="mt-1 font-mono text-sm font-semibold text-ink">{{ $payment->reference }}</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Référence du paiement</div>
+                        <div class="mt-1 break-all font-mono text-base font-semibold text-ink">{{ $payment->reference }}</div>
                     </div>
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Statut</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Statut</div>
                         <div class="mt-1">
                             @if ($state === 'paid')
                                 <x-ui.badge status="COMPLETED" label="Payé" />
@@ -86,28 +88,28 @@
                 {{-- Ligne facturée --}}
                 <div class="border-t border-line px-6 py-5">
                     <div class="flex items-center justify-between gap-4">
-                        <span class="text-sm text-ink-muted">{{ $payment->description }}</span>
-                        <span class="font-display text-lg font-bold text-ink">{{ $payment->amount }} XAF</span>
+                        <span class="text-base text-ink-muted">{{ $payment->description }}</span>
+                        <span class="whitespace-nowrap font-display text-lg font-bold text-ink">{{ $amount }}</span>
                     </div>
                 </div>
 
                 {{-- Transaction --}}
                 <div class="grid gap-6 border-t border-line bg-canvas p-6 sm:grid-cols-4">
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Opérateur</div>
-                        <div class="mt-1 text-sm font-semibold text-ink">{{ $payment->operator ?? '—' }}</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Opérateur</div>
+                        <div class="mt-1 text-base font-semibold text-ink">{{ $payment->operator ?? '—' }}</div>
                     </div>
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">N° transaction</div>
-                        <div class="mt-1 font-mono text-sm font-semibold text-ink">{{ $payment->transaction_id ?? '—' }}</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">N° transaction</div>
+                        <div class="mt-1 break-all font-mono text-base font-semibold text-ink">{{ $payment->transaction_id ?? '—' }}</div>
                     </div>
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Payé le</div>
-                        <div class="mt-1 text-sm font-semibold text-ink">{{ $payment->paid_at ?? '—' }}</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Payé le</div>
+                        <div class="mt-1 text-base font-semibold text-ink">{{ $paidAt }}</div>
                     </div>
                     <div>
-                        <div class="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">Total</div>
-                        <div class="mt-1 font-display text-base font-extrabold text-ink">{{ $payment->amount }} XAF</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Total</div>
+                        <div class="mt-1 whitespace-nowrap font-display text-base font-extrabold text-ink">{{ $amount }}</div>
                     </div>
                 </div>
             </x-ui.card>
