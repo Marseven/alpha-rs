@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PaymentReturnRequest;
-use App\Repositories\PaymentRepository;
+use App\Services\Payments\CustomerPayments;
 
 /**
  * Where the PSP sends the client back after paying. It only DISPLAYS the state
@@ -15,10 +15,10 @@ use App\Repositories\PaymentRepository;
  */
 final class PaymentReturnController extends Controller
 {
-    public function __invoke(PaymentReturnRequest $request, PaymentRepository $payments)
+    public function __invoke(PaymentReturnRequest $request, CustomerPayments $payments)
     {
         $reference = $request->validated('reference');
-        $payment = $payments->findForCustomer((int) $request->user()->id, $reference);
+        $payment = $payments->find((int) $request->user()->id, $reference);
 
         if (! $payment) {
             abort_if($reference !== null, 404);
