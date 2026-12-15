@@ -75,13 +75,6 @@ Route::get('/acces-devis/{quote}', [QuoteController::class, 'access'])
 //hospital
 Route::get('/list-hospitals', [HospitalController::class, 'index'])->name('list-hospitals');
 
-//ebilling — the user-facing callback requires an authenticated session and
-// only reflects state already confirmed by the signed webhook below.
-Route::get('/callback-ebilling/{type}/{entity}', [PaymentController::class, 'callback_ebilling'])->middleware('auth')->name('ebilling-payment');
-// Throttled: unauthenticated endpoint, must not be hammerable (signature
-// brute-force / DoS). Generous enough for legitimate PSP retries.
-Route::post('/notify/ebilling', [PaymentController::class, 'notify_ebilling'])->middleware('throttle:60,1')->name('notify-ebilling-payments');
-
 //singpay
 Route::get('/callback-singpay/{type}/{entity}/{payment}', [PaymentController::class, 'callback_singpay'])->middleware('auth')->name('singpay');
 Route::post('/notify/singpay', [PaymentController::class, 'notify_singpay'])->middleware('throttle:60,1')->name('notify-singpay');

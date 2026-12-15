@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Models\Payment;
 use App\Models\Quote;
 use App\Services\PaymentWebhookVerifier;
-use App\Services\Payments\EbillingProvider;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\SingpayGateway;
 use App\Services\Payments\SingpayProvider;
@@ -44,65 +43,6 @@ class PaymentController extends Controller
                 'payments' => $user->payments,
                 'title' => 'Paiement'
             ]
-        );
-    }
-
-    public function callback_ebilling($type, $entity)
-    {
-        if ($type == 'folder') {
-            $folder = Folder::findOrFail($entity);
-            $this->authorize('view', $folder);
-            $payment = Payment::where('reference', $folder->reference)->first();
-            if (isset($payment->status) && $payment->status == STATUT_PAID) {
-                $folder->status = STATUT_PAID;
-                $folder->save();
-                $folder->load(['payment']);
-                return view(
-                    'payment.callback',
-                    [
-                        'folder' => $folder,
-                    ]
-                )->with('success', 'Votre paiment a bien été reçu.');
-            } else {
-                return redirect('/profil')->with('error', "Une erreur s'est produite, Veuillez réessayer !");;
-            }
-        } else {
-            $quote = Quote::findOrFail($entity);
-            $this->authorize('view', $quote);
-            $payment = Payment::where('reference', $quote->reference)->first();
-            if (isset($payment->status) && $payment->status == STATUT_PAID) {
-                Mail::to('m.cherone@reliefservices.net')->queue(new QuoteMessage($quote));
-                Mail::to($quote->email)->queue(new QuoteMessage($quote));
-                return view(
-                    'payment.callback-request',
-                    [
-                        'quote' => $quote,
-                    ]
-                )->with('success', 'Votre paiment a bien été reçu.');
-            } else {
-                return redirect('/profil')->with('success', "Votre paiement n'a pas été reçu.");
-            }
-        }
-    }
-
-    public function notify_ebilling(Request $request, PaymentWebhookVerifier $verifier, EbillingProvider $provider)
-    {
-        if (! $verifier->verify($request)) {
-            return response('Invalid signature', 401);
-        }
-
-        if (! $request->input('reference')) {
-            return response('Bad request', 400);
-        }
-
-        return $this->settlePayment(
-            $request->input('reference'),
-            (float) $request->input('amount'),
-            [
-                'transaction_id' => $request->input('transactionid'),
-                'operator' => $request->input('paymentsystem'),
-            ],
-            $provider
         );
     }
 
