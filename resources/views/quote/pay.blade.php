@@ -17,6 +17,11 @@
     $isPaid = in_array((int) $quote->status, [STATUT_PAID, STATUT_DO], true);
 @endphp
 
+{{-- While « Payer » is shown it is the page's red action: the top-bar CTA turns blue. --}}
+@unless ($isPaid)
+    @section('page_primary_action', 'true')
+@endunless
+
 @section('content')
     <div class="mx-auto max-w-2xl space-y-6">
 

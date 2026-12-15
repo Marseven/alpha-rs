@@ -84,7 +84,8 @@
                     @if (auth()->check() && auth()->user()->isPlatformAdmin())
                         <x-ui.button variant="outline" href="{{ url('/admin/dashboard') }}" class="hidden sm:inline-flex">Espace admin</x-ui.button>
                     @endif
-                    <x-ui.button variant="accent" href="{{ route('quote') }}" class="px-3 sm:px-5" aria-label="Nouvelle demande">
+                    {{-- One red button per screen: a page whose main action is red sets @section('page_primary_action', 'true') and this CTA turns blue. --}}
+                    <x-ui.button :variant="$__env->hasSection('page_primary_action') ? 'primary' : 'accent'" href="{{ route('quote') }}" class="px-3 sm:px-5" aria-label="Nouvelle demande">
                         <svg class="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                         <span class="hidden sm:inline">Nouvelle demande</span>
                     </x-ui.button>
