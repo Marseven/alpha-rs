@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\PaymentVerificationResult;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Security\CreatesDomainData;
 use Tests\TestCase;
 
@@ -146,16 +145,9 @@ class PaymentReturnTest extends TestCase
         $this->assertSame(0, $this->provider->calls);
     }
 
-    /** @return array<string, array{PaymentStatus}> */
-    public static function unsuccessfulStatuses(): array
+    public function test_return_page_shows_a_refused_payment_without_asking_pvit(): void
     {
-        return ['refused' => [PaymentStatus::Refused], 'expired' => [PaymentStatus::Cancelled]];
-    }
-
-    #[DataProvider('unsuccessfulStatuses')]
-    public function test_return_page_shows_an_unsuccessful_payment(PaymentStatus $status): void
-    {
-        [$owner] = $this->quoteWithPayment('RSDECLINED', $status);
+        [$owner] = $this->quoteWithPayment('RSDECLINED', PaymentStatus::Refused);
 
         $this->actingAs($owner)
             ->get('/paiement/retour?reference=RSDECLINED')
@@ -163,6 +155,36 @@ class PaymentReturnTest extends TestCase
             ->assertSee('Paiement non abouti');
 
         $this->assertSame(0, $this->provider->calls);
+    }
+
+    public function test_an_expired_payment_still_unconfirmed_is_shown_unsuccessful(): void
+    {
+        [$owner, , $payment] = $this->quoteWithPayment('RSEXPIRED', PaymentStatus::Cancelled);
+        $payment->forceFill(['expired_at' => now()->subHour()])->save();
+
+        $this->actingAs($owner)
+            ->get('/paiement/retour')
+            ->assertOk()
+            ->assertSee('Paiement non abouti');
+
+        $this->assertSame(1, $this->provider->calls);
+        $this->assertSame(PaymentStatus::Cancelled->value, (int) $payment->refresh()->status);
+    }
+
+    /** Security review 2026-12-17: a client who paid late must not be asked to pay again. */
+    public function test_an_expired_payment_that_pvit_confirms_is_shown_paid(): void
+    {
+        [$owner, $quote, $payment] = $this->quoteWithPayment('RSPAIDLATE', PaymentStatus::Cancelled);
+        $payment->forceFill(['expired_at' => now()->subHour()])->save();
+        $this->provider->result = PaymentVerificationResult::paid(50000, 'RSPAIDLATE');
+
+        $this->actingAs($owner)
+            ->get('/paiement/retour')
+            ->assertOk()
+            ->assertSee('Paiement confirmé');
+
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, (int) $quote->refresh()->status);
     }
 
     public function test_without_reference_the_clients_latest_payment_is_shown(): void
@@ -195,6 +217,23 @@ class PaymentReturnTest extends TestCase
         $this->assertSame(PaymentStatus::Pending->value, (int) $victimPayment->refresh()->status);
     }
 
+    /** Security review 2026-12-17: ownership is checked before any call to PVit. */
+    public function test_a_payment_on_someone_elses_quote_is_forbidden_before_asking_pvit(): void
+    {
+        $client = $this->makeUser();
+        $quote = $this->makeQuote($this->makeUser());
+        $this->makePayment([
+            'reference' => 'RSFOREIGN',
+            'quote_id' => $quote->id,
+            'customer_id' => $client->id,
+            'status' => PaymentStatus::Pending->value,
+        ]);
+
+        $this->actingAs($client)->get('/paiement/retour')->assertForbidden();
+
+        $this->assertSame(0, $this->provider->calls);
+    }
+
     public function test_folder_payment_is_shown_with_its_folder(): void
     {
         $owner = $this->makeUser();
@@ -221,7 +260,33 @@ class PaymentReturnTest extends TestCase
         }
 
         $this->actingAs($owner)->get('/paiement/retour')->assertStatus(429);
-        $this->assertSame(20, $this->provider->calls);
+        $this->assertSame(1, $this->provider->calls);
+    }
+
+    /** Security review 2026-12-17: reloads and open tabs must not flood PVit. */
+    public function test_pvit_is_asked_at_most_once_per_payment_every_15_seconds(): void
+    {
+        [$owner] = $this->quoteWithPayment('RSDEDUP', PaymentStatus::Pending);
+
+        $this->actingAs($owner)->get('/paiement/retour')->assertOk();
+        $this->actingAs($owner)->get('/paiement/retour')->assertOk();
+        $this->assertSame(1, $this->provider->calls);
+
+        $this->travel(16)->seconds();
+        $this->actingAs($owner)->get('/paiement/retour')->assertOk();
+        $this->assertSame(2, $this->provider->calls);
+    }
+
+    public function test_a_pending_page_stops_reloading_itself_after_ten_minutes(): void
+    {
+        [$owner] = $this->quoteWithPayment('RSRELOAD', PaymentStatus::Pending);
+
+        $this->actingAs($owner)->get('/paiement/retour')->assertSee('window.location.reload', false);
+
+        $this->travel(11)->minutes();
+        $this->actingAs($owner)->get('/paiement/retour')
+            ->assertSee('en cours de confirmation')
+            ->assertDontSee('window.location.reload', false);
     }
 
     public function test_guest_is_sent_to_login(): void
