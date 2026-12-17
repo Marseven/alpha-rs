@@ -35,9 +35,12 @@ final class PvitException extends RuntimeException
         return new self('PVit configuration missing: ' . implode(', ', $missing), 'configuration');
     }
 
+    /** Guzzle ends its message with the URL, which holds our account and URL codes. */
     public static function transport(Throwable $previous): self
     {
-        return new self('PVit unreachable: ' . $previous->getMessage(), 'transport', $previous);
+        $message = (string) preg_replace('~https?://\S+~i', '[url]', $previous->getMessage());
+
+        return new self('PVit unreachable: ' . $message, 'transport', $previous);
     }
 
     /** The renew-secret body holds the key: only the HTTP status is kept. */

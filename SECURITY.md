@@ -41,7 +41,19 @@ modèle de confiance est donc le suivant :
 
 - `POST /notify/pvit/{jeton}` : le jeton aléatoire (`PVIT_WEBHOOK_TOKEN`) est
   comparé en temps constant ; un jeton faux ou absent répond 404 sans aucun appel
-  sortant. Route limitée à 60 requêtes/min, hors CSRF.
+  sortant ; un contenu mal formé répond 400. Route limitée à 60 requêtes/min,
+  hors CSRF.
+- Une notification valide reçoit **toujours** un 200 qui renvoie le
+  `transactionId` et le `code` reçus, comme l'exige PVit, quelle que soit
+  l'issue (payé, refusé, non confirmé, PVit injoignable, montant faux, référence
+  inconnue…). L'issue ne va qu'au journal ; un paiement non confirmé reste en
+  attente pour `payments:reconcile`.
+- Chaque appel portant le bon jeton est journalisé à l'entrée puis avec le code
+  HTTP renvoyé (référence, `transactionId`, statut, code, Content-Type), jamais le
+  jeton de l'URL, le numéro du payeur (`customerID`) ni le corps brut. Sans le
+  bon jeton : une seule ligne, sans aucun champ fourni par l'appelant, au plus 5
+  par minute et par IP, pour que le journal ne puisse pas être inondé. Une
+  erreur réseau vers PVit est journalisée sans son URL (codes de compte et d'URL).
 - Le contenu de la notification ne sert qu'à savoir **quel** paiement vérifier.
   Statut, référence et montant viennent toujours de l'**API Statut de PVit**
   (serveur à serveur, `X-Secret`), en *fail-closed* : sans confirmation, le
