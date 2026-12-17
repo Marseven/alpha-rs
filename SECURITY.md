@@ -62,6 +62,10 @@ modèle de confiance est donc le suivant :
   mode lab), notre propre page `/paiement/retour`. Elle doit porter le statut
   `SUCCESS` et, si elle en renvoie une, notre référence ; sinon le paiement
   n'est pas lancé et aucun paiement en attente n'est créé.
+- `PVIT_LAB=true` (compte de lab PVit branché) : seuls les administrateurs
+  peuvent lancer un paiement, car une transaction simulée « Succès » créditerait
+  sinon un vrai devis sans encaissement. Les autres sont refusés avant tout
+  appel à PVit, sans ligne de paiement créée.
 - `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
   attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
   si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
