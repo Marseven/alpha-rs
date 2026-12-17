@@ -46,7 +46,8 @@ Outre les variables Laravel standard (`APP_*`, `DB_*`, `MAIL_*`), configurer :
 | `PVIT_ACCOUNT_CODE` | Compte d'opération PVit (`ACC_…`) qui encaisse |
 | `PVIT_SECRET_PASSWORD` | Mot de passe de l'API Renew Secret (la clé `X-Secret` dure 1 h, renouvelée automatiquement) |
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
-| `PVIT_CALLBACK_URL_CODE` / `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Codes des URL déclarées chez PVit (webhook, retour succès, retour échec) |
+| `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
+| `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour, envoyés seulement s'ils sont renseignés |
 | `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook (`/notify/pvit/{jeton}`) |
 | `PVIT_OWNER_CHARGE` | Qui paie les frais PVit : `CUSTOMER` (décidé) ou `MERCHANT` |
 

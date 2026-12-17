@@ -85,7 +85,9 @@ SESSION_DRIVER=database
 # Paiement PVit (cf. SECURITY.md et docs/modules/pvit.md)
 PVIT_ACCOUNT_CODE=ACC_... ; PVIT_SECRET_PASSWORD=...
 PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
-PVIT_CALLBACK_URL_CODE=... ; PVIT_SUCCESS_URL_CODE=... ; PVIT_FAILURE_URL_CODE=...
+PVIT_CALLBACK_URL_CODE=...   # 12 caractères max : le CODE de l'URL, pas l'URL
+PVIT_SUCCESS_URL_CODE=      # facultatif (voir étape 3 ci-dessous)
+PVIT_FAILURE_URL_CODE=      # facultatif
 PVIT_WEBHOOK_TOKEN=...      # 32 octets aléatoires
 PVIT_OWNER_CHARGE=CUSTOMER
 QUOTE_PAYMENT_AMOUNT=50000
@@ -100,10 +102,16 @@ QUOTE_PAYMENT_AMOUNT=50000
    le « Compte TEST ».
 2. **APIs** : définir le mot de passe de l'API Renew Secret et relever les codes
    URL des API *renew-secret*, *link* et *status*.
-3. **Urls** : déclarer trois URL publiques et relever leurs codes :
+3. **Urls** : déclarer l'URL de callback et relever son code (12 caractères max) :
    - Callback : `https://reliefservices.net/notify/pvit/<PVIT_WEBHOOK_TOKEN>`
-   - Redirection succès : `https://reliefservices.net/paiement/retour?issue=succes`
-   - Redirection échec : `https://reliefservices.net/paiement/retour?issue=echec`
+   - Redirections : **facultatives chez nous**. La page `/paiement/retour` déduit
+     l'issue du dernier paiement du client, confirmé par l'API Statut ; elle
+     ignore tout paramètre de l'URL. Si l'espace marchand permet d'en créer une,
+     déclarer `https://reliefservices.net/paiement/retour` et mettre **le même
+     code** dans `PVIT_SUCCESS_URL_CODE` et `PVIT_FAILURE_URL_CODE`. Sinon, les
+     laisser vides : les champs ne sont alors pas envoyés à PVit. ⚠️ La doc de
+     l'API lien les marque « obligatoires » : vérifier au premier paiement que
+     PVit accepte le lien sans eux.
 4. **IP** : faire autoriser par PVit l'IP sortante du serveur Hostinger.
 5. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
    chargées), puis réussir en sandbox les 2 paiements acceptés (montant < 1 000 XAF)
