@@ -273,6 +273,8 @@ mailables sont envoyés **en ligne** via la connexion `sync`.
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
 | `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
 | `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour |
+| `PVIT_LAB` | `true` en mode lab PVit : seuls les administrateurs peuvent payer (défaut `false`) |
+| `PVIT_CHECKOUT_BASE_URL` | Facultatif : page de paiement PVit pour une clé renvoyée par l'API lien (défaut `https://checkout.mypvit.pro`) |
 | `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook |
 | `PVIT_OWNER_CHARGE` | Frais PVit à la charge de `CUSTOMER` (défaut) ou `MERCHANT` |
 | `QUOTE_PAYMENT_AMOUNT` | Frais de repli pour un devis dont le service n'a pas de prix |

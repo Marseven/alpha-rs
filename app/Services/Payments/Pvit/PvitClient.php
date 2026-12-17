@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments\Pvit;
 
+use App\DTOs\PvitPaymentLink;
 use App\Exceptions\PvitException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
@@ -34,15 +35,16 @@ final class PvitClient
     /** Renew the key this many seconds before PVit expires it. */
     private const SECRET_SAFETY_MARGIN = 300;
 
+    /** A key of PVit's checkout page, as the link API may answer in "url". */
+    private const CHECKOUT_KEY_PATTERN = '/\A[A-Za-z0-9_-]{1,64}\z/';
+
     /**
      * Ask PVit for a hosted checkout page (service WEB: the client chooses
      * Airtel Money or Moov Money on PVit's page).
      *
-     * @return string the https checkout URL to redirect the client to
-     *
-     * @throws PvitException
+     * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product): string
+    public function createPaymentLink(string $reference, int $amount, string $product): PvitPaymentLink
     {
         $this->assertConfigured([
             'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
@@ -62,14 +64,17 @@ final class PvitClient
                 'owner_charge_operator' => $this->config('owner_charge'),
             ] + $this->redirectionCodes()));
 
-        $url = $response->json('url');
-
+        $answer = $response->json();
         // A decodable body is not a success: PVit answers errors in JSON too.
-        if (! $response->successful() || ! is_string($url) || ! str_starts_with($url, 'https://')) {
+        $link = $response->successful() && is_array($answer) && $this->isAcceptedLink($answer, $reference)
+            ? $this->linkFrom($answer['url'] ?? null)
+            : null;
+
+        if ($link === null) {
             throw PvitException::gateway('link', $response->status(), Str::limit($response->body(), 300));
         }
 
-        return $url;
+        return $link;
     }
 
     /**
@@ -95,6 +100,73 @@ final class PvitClient
         }
 
         return $response->json();
+    }
+
+    /**
+     * The link answer differs from the docs (production, 2026-12-17): keys come
+     * in snake_case or camelCase, the status code as a string or a number. A
+     * reference echoed back must be ours.
+     *
+     * @param  array<mixed>  $answer
+     */
+    private function isAcceptedLink(array $answer, string $reference): bool
+    {
+        $status = $answer['status'] ?? null;
+
+        return is_string($status) && strtoupper($status) === 'SUCCESS'
+            && $this->onlyHolds($answer, ['status_code', 'statusCode'], '200')
+            && $this->onlyHolds($answer, ['merchant_reference_id', 'merchantReferenceId'], $reference);
+    }
+
+    /**
+     * Each form of a field that PVit filled must hold the expected value, so
+     * an empty snake_case key cannot hide a different camelCase one.
+     *
+     * @param  array<mixed>  $answer
+     * @param  list<string>  $keys
+     */
+    private function onlyHolds(array $answer, array $keys, string $expected): bool
+    {
+        foreach ($keys as $key) {
+            $value = $answer[$key] ?? null;
+            if ($value !== null && $value !== '' && (! is_scalar($value) || (string) $value !== $expected)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * "url" holds a full https URL, a key of PVit's checkout page, or one of
+     * our redirect codes: lab mode answers that once it has simulated the
+     * transaction itself (production, 2026-12-17). Anything else is unusable.
+     */
+    private function linkFrom(mixed $url): ?PvitPaymentLink
+    {
+        if (! is_string($url)) {
+            return null;
+        }
+
+        if (in_array($url, $this->redirectionCodes(), true)) {
+            return PvitPaymentLink::processedWithoutCheckout();
+        }
+
+        if (preg_match(self::CHECKOUT_KEY_PATTERN, $url) === 1) {
+            $url = rtrim((string) $this->config('checkout_base_url'), '/') . '/' . $url;
+        }
+
+        return $this->isCheckoutUrl($url) ? PvitPaymentLink::checkout($url) : null;
+    }
+
+    /** https only, and no credentials before the host (https://a@evil.example opens evil.example). */
+    private function isCheckoutUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+
+        return str_starts_with($url, 'https://')
+            && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && is_array($parts) && ! isset($parts['user']) && ! isset($parts['pass']);
     }
 
     /**
@@ -186,10 +258,9 @@ final class PvitClient
     }
 
     /**
-     * Redirect URL codes, only when configured. They could not be created in
-     * the PVit dashboard (production, 2026-12-17): an empty code is left out
-     * rather than sent, and the return page reads the outcome from the status
-     * API instead of trusting the redirect.
+     * Redirect URL codes, only when configured: an empty code is left out
+     * rather than sent. The return page reads the outcome from the status API
+     * instead of trusting the redirect.
      *
      * @return array<string, string>
      */

@@ -48,6 +48,8 @@ Outre les variables Laravel standard (`APP_*`, `DB_*`, `MAIL_*`), configurer :
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
 | `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
 | `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour, envoyés seulement s'ils sont renseignés |
+| `PVIT_LAB` | `true` tant que le compte de lab PVit est branché : seuls les administrateurs peuvent payer (défaut `false`) |
+| `PVIT_CHECKOUT_BASE_URL` | Facultatif : page de paiement PVit qui ouvre une clé renvoyée par l'API lien (défaut `https://checkout.mypvit.pro`) |
 | `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook (`/notify/pvit/{jeton}`) |
 | `PVIT_OWNER_CHARGE` | Qui paie les frais PVit : `CUSTOMER` (décidé) ou `MERCHANT` |
 

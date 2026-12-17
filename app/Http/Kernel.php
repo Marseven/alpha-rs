@@ -64,5 +64,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'admin' => \App\Http\Middleware\IsAdmin::class,
         'workflow_role' => \App\Http\Middleware\EnsureUserHasRole::class,
+        'payment.open' => \App\Http\Middleware\EnsureOnlinePaymentIsOpen::class,
     ];
 }

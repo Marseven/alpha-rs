@@ -88,6 +88,8 @@ PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
 PVIT_CALLBACK_URL_CODE=...   # 12 caractères max : le CODE de l'URL, pas l'URL
 PVIT_SUCCESS_URL_CODE=      # facultatif (voir étape 3 ci-dessous)
 PVIT_FAILURE_URL_CODE=      # facultatif
+PVIT_CHECKOUT_BASE_URL=https://checkout.mypvit.pro   # facultatif (valeur par défaut)
+PVIT_LAB=false              # true tant que le compte de lab PVit est branché : seuls les admins paient
 PVIT_WEBHOOK_TOKEN=...      # 32 octets aléatoires
 PVIT_OWNER_CHARGE=CUSTOMER
 QUOTE_PAYMENT_AMOUNT=50000
@@ -111,9 +113,15 @@ QUOTE_PAYMENT_AMOUNT=50000
      code** dans `PVIT_SUCCESS_URL_CODE` et `PVIT_FAILURE_URL_CODE`. Sinon, les
      laisser vides : les champs ne sont alors pas envoyés à PVit. ⚠️ La doc de
      l'API lien les marque « obligatoires » : vérifier au premier paiement que
-     PVit accepte le lien sans eux.
+     PVit accepte le lien sans eux. En mode lab, PVit simule la transaction et
+     renvoie ce code dans `url` au lieu d'une page de paiement : le client est
+     alors envoyé sur `/paiement/retour` (constaté le 2026-12-17).
 4. **IP** : faire autoriser par PVit l'IP sortante du serveur Hostinger.
-5. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
+5. Pendant les tests en lab, `PVIT_LAB=true` : seuls les administrateurs peuvent
+   lancer un paiement (une transaction simulée « Succès » créditerait sinon un
+   vrai devis sans encaissement). Le repasser à `false`, ou le retirer, en même
+   temps que les identifiants live, puis relancer `deploy.sh`.
+6. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
    chargées), puis réussir en sandbox les 2 paiements acceptés (montant < 1 000 XAF)
    et les 2 refusés (> 1 000 XAF) exigés par PVit avant la mise en production.
 
