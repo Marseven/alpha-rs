@@ -8,10 +8,11 @@ use App\Http\Requests\PaymentReturnRequest;
 use App\Services\Payments\CustomerPayments;
 
 /**
- * Where the PSP sends the client back after paying. It only DISPLAYS the state
- * written by the confirmed webhook; it never changes a payment, a quote or a
- * folder (audit C3). The payment is looked up among the client's own payments
- * and the entity is derived from it, never taken from the URL.
+ * Where the client lands after paying. The outcome is never read from the URL:
+ * PVit cannot redirect to distinct success and failure pages, so a payment
+ * still pending is confirmed server-to-server through the settlement service,
+ * like the webhook. The payment is looked up among the client's own payments
+ * and the entity is derived from it, never taken from the URL (audit C3).
  */
 final class PaymentReturnController extends Controller
 {
@@ -29,12 +30,12 @@ final class PaymentReturnController extends Controller
         $entity = $payment->folder ?? $payment->quote;
         abort_unless($entity, 404);
         $this->authorize('view', $entity);
+        $payment = $payments->refreshStatus($payment);
 
         return view('payment.return', [
             'payment' => $payment,
             'folder' => $payment->folder,
             'quote' => $payment->folder ? null : $payment->quote,
-            'issue' => $request->validated('issue'),
             'title' => 'Paiement',
         ]);
     }

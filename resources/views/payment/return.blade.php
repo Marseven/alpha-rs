@@ -1,10 +1,10 @@
 @extends('layouts.public')
 
-{{-- Retour du client après paiement : lecture seule, l'état vient du webhook confirmé. --}}
+{{-- Retour du client après paiement : l'état vient de nos données, confirmé auprès de PVit, jamais de l'URL. --}}
 @php
     $state = match ((int) $payment->status) {
         5 => 'paid',
-        3 => 'declined',
+        3, 4 => 'declined', // refusé, ou expiré sans confirmation
         default => 'pending',
     };
     $heading = [
@@ -31,11 +31,7 @@
                 <p class="mt-3 text-base text-ink-muted">Votre paiement a bien été reçu. Un reçu récapitulatif est disponible ci-dessous.</p>
             @elseif ($state === 'pending')
                 <p class="mt-3 text-base text-ink-muted">
-                    @if ($issue === 'echec')
-                        PVit signale que le paiement n'a pas abouti. Nous attendons sa confirmation définitive avant de mettre à jour votre dossier.
-                    @else
-                        Nous attendons la confirmation de votre opérateur, en général en moins de 3 minutes. Cette page se met à jour automatiquement ; vous pouvez aussi la quitter, votre espace client sera mis à jour dès la confirmation.
-                    @endif
+                    Nous attendons la confirmation de votre opérateur, en général en moins de 3 minutes. Cette page se met à jour automatiquement ; vous pouvez aussi la quitter, votre espace client sera mis à jour dès la confirmation.
                 </p>
             @else
                 <p class="mt-3 text-base text-ink-muted">Votre opérateur n'a pas confirmé ce paiement. Vous pouvez réessayer depuis votre espace client.</p>

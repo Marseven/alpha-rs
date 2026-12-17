@@ -6,7 +6,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Query of the page the PSP sends the client back to (read-only). */
+/** Query of the return page. Any outcome in the URL (?issue=) is ignored. */
 class PaymentReturnRequest extends FormRequest
 {
     /** Ownership of the payment is enforced by the lookup and the entity Policy. */
@@ -19,7 +19,6 @@ class PaymentReturnRequest extends FormRequest
     {
         return [
             'reference' => ['nullable', 'string', 'alpha_num', 'max:20'],
-            'issue' => ['nullable', 'in:succes,echec'],
         ];
     }
 }

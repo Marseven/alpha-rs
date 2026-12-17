@@ -77,7 +77,8 @@ Route::get('/list-hospitals', [HospitalController::class, 'index'])->name('list-
 
 // Page the PSP sends the client back to: read-only, the confirmed webhook is
 // the only writer (audit C3).
-Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::class)->middleware('auth')->name('payment.return');
+// Each visit of a pending payment asks PVit for its status: bounded per client.
+Route::get('/paiement/retour', \App\Http\Controllers\PaymentReturnController::class)->middleware(['auth', 'throttle:20,1'])->name('payment.return');
 
 // PVit status notification (unsigned by PVit: token in the URL, then a
 // server-to-server status inquiry). Throttled: public endpoint.
