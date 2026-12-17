@@ -56,6 +56,12 @@ modèle de confiance est donc le suivant :
   règles que le webhook : montant, idempotence, état) ; limitée à 20 visites
   par minute et par client, et à une interrogation de PVit par paiement toutes
   les 15 s ; le rechargement automatique s'arrête après 10 min.
+- La réponse de l'API lien n'ouvre que trois destinations : une URL `https://`
+  valide, une clé `[A-Za-z0-9_-]{1,64}` ouverte sur `PVIT_CHECKOUT_BASE_URL`, ou,
+  si PVit renvoie l'un de nos codes de redirection (transaction déjà simulée en
+  mode lab), notre propre page `/paiement/retour`. Elle doit porter le statut
+  `SUCCESS` et, si elle en renvoie une, notre référence ; sinon le paiement
+  n'est pas lancé et aucun paiement en attente n'est créé.
 - `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
   attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
   si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
