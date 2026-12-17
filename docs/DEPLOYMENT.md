@@ -128,7 +128,9 @@ QUOTE_PAYMENT_AMOUNT=50000
 ## Tâches planifiées (obligatoire)
 
 Le cron exécute `payments:reconcile` toutes les 5 minutes : sans lui, un
-paiement dont le webhook PVit s'est perdu reste en attente. Cron Hostinger avec
+paiement dont le webhook PVit s'est perdu reste en attente. Le webhook acquitte
+toujours PVit (200), même quand l'API Statut n'a rien confirmé : PVit ne
+renvoie donc pas la notification, et seul ce cron revérifie le paiement. Cron Hostinger avec
 le binaire 8.2 :
 ```
 * * * * * cd ~/domains/reliefservices.net/public_html && /opt/alt/php82/usr/bin/php artisan schedule:run >> /dev/null 2>&1
