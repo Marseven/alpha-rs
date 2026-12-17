@@ -337,8 +337,41 @@ class PvitWebhookTest extends TestCase
 
         $this->notify('RSTOKEN', token: 'guessed-token')->assertNotFound();
 
-        $this->assertSame('RSTOKEN', $this->logContext('PVit webhook received')['merchant_reference_id'] ?? null);
-        $this->assertSame(404, $this->logContext('PVit webhook answered')['http_status'] ?? null);
+        $this->assertNotNull($this->logContext('PVit webhook rejected: wrong token'));
+    }
+
+    /**
+     * Anyone can call the URL: without the token, nothing the caller chose is
+     * logged, and at most 5 lines a minute, so the log cannot be flooded.
+     */
+    public function test_calls_without_the_token_cannot_flood_the_log(): void
+    {
+        Http::fake();
+        $this->captureLogs();
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->notify('RSFLOOD' . $i, token: 'guessed-token')->assertNotFound();
+        }
+
+        $this->assertCount(5, $this->logged);
+        $this->assertStringNotContainsString('RSFLOOD', $this->allLogs());
+    }
+
+    /** Guzzle ends a transport error with the URL, which holds our account and URL codes. */
+    public function test_a_network_error_does_not_log_the_status_url(): void
+    {
+        $this->captureLogs();
+        $this->pendingQuotePayment('RSNETLOG');
+        Http::fake(fn () => throw new ConnectionException(
+            'cURL error 28: Operation timed out for https://api.pvit.test/STATUSCODE/status?transactionId=RSNETLOG&accountOperationCode=ACC_TEST'
+        ));
+
+        $this->assertAcknowledged($this->notify('RSNETLOG'));
+
+        $logs = $this->allLogs();
+        $this->assertStringContainsString('cURL error 28', $logs);
+        $this->assertStringNotContainsString('STATUSCODE', $logs);
+        $this->assertStringNotContainsString('ACC_TEST', $logs);
     }
 
     public function test_a_malformed_notification_is_logged(): void

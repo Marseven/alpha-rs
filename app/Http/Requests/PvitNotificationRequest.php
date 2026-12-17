@@ -7,6 +7,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -19,17 +20,23 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class PvitNotificationRequest extends FormRequest
 {
-    public function authorize(): bool
+    /** The random token of the declared URL, compared in constant time. */
+    public static function hasValidToken(Request $request): bool
     {
         $expected = (string) config('services.pvit.webhook_token');
 
-        if ($expected === '') {
+        return $expected !== '' && hash_equals($expected, (string) $request->route('token'));
+    }
+
+    public function authorize(): bool
+    {
+        if ((string) config('services.pvit.webhook_token') === '') {
             Log::critical('PVit webhook rejected: PVIT_WEBHOOK_TOKEN is not set.');
 
             return false;
         }
 
-        return hash_equals($expected, (string) $this->route('token'));
+        return self::hasValidToken($this);
     }
 
     public function rules(): array
