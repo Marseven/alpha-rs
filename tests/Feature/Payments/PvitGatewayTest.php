@@ -201,7 +201,7 @@ class PvitGatewayTest extends TestCase
      * Production 2026-12-17, lab mode: PVit simulated the transaction itself
      * and answered our redirect code instead of a checkout page. The charge is
      * recorded and the client sent to the return page, which asks the status
-     * API; nothing is cached, there is no checkout page to reopen.
+     * API.
      */
     #[DataProvider('redirectCodes')]
     public function test_a_redirect_code_in_place_of_the_link_sends_the_client_to_the_return_page(string $code): void
@@ -216,7 +216,24 @@ class PvitGatewayTest extends TestCase
         $response->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
         $this->assertSame(PaymentStatus::Pending->value, (int) $payment->status);
         $this->assertEquals(50000, $payment->amount);
-        $this->assertFalse(Cache::has('payment:link:' . $payment->reference));
+    }
+
+    /** While it is pending, a second click goes back to the return page: no second charge. */
+    public function test_a_second_click_on_a_charge_processed_by_pvit_does_not_open_another(): void
+    {
+        $this->fakeLink('SUCCESS1');
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+        $payment = Payment::where('quote_id', $quote->id)->sole();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
+
+        $this->assertSame(1, Payment::where('quote_id', $quote->id)->count());
+        $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), '/link')));
     }
 
     /** @return array<string, array{string}> */
@@ -275,6 +292,8 @@ class PvitGatewayTest extends TestCase
             'space' => ['PAY 1'],
             'key too long' => [str_repeat('A', 65)],
             'number' => [12345],
+            'credentials before the host' => ['https://checkout.mypvit.pro@evil.example/PAY1'],
+            'key with a trailing newline' => ["KEY42\n"],
         ];
     }
 
@@ -301,6 +320,8 @@ class PvitGatewayTest extends TestCase
             'error statusCode' => [['status_code' => null, 'statusCode' => 500]],
             'another reference' => [['merchant_reference_id' => 'RSOTHER00000000']],
             'another reference, camelCase' => [['merchant_reference_id' => null, 'merchantReferenceId' => 'RSOTHER00000000']],
+            'empty reference hiding another' => [['merchant_reference_id' => '', 'merchantReferenceId' => 'RSOTHER00000000']],
+            'conflicting status codes' => [['status_code' => '200', 'statusCode' => 500]],
         ];
     }
 

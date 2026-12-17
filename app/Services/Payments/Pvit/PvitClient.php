@@ -36,7 +36,7 @@ final class PvitClient
     private const SECRET_SAFETY_MARGIN = 300;
 
     /** A key of PVit's checkout page, as the link API may answer in "url". */
-    private const CHECKOUT_KEY_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
+    private const CHECKOUT_KEY_PATTERN = '/\A[A-Za-z0-9_-]{1,64}\z/';
 
     /**
      * Ask PVit for a hosted checkout page (service WEB: the client chooses
@@ -112,12 +112,29 @@ final class PvitClient
     private function isAcceptedLink(array $answer, string $reference): bool
     {
         $status = $answer['status'] ?? null;
-        $code = $answer['status_code'] ?? $answer['statusCode'] ?? null;
-        $echoed = $answer['merchant_reference_id'] ?? $answer['merchantReferenceId'] ?? null;
 
         return is_string($status) && strtoupper($status) === 'SUCCESS'
-            && ($code === null || (is_scalar($code) && (string) $code === '200'))
-            && ($echoed === null || $echoed === '' || $echoed === $reference);
+            && $this->onlyHolds($answer, ['status_code', 'statusCode'], '200')
+            && $this->onlyHolds($answer, ['merchant_reference_id', 'merchantReferenceId'], $reference);
+    }
+
+    /**
+     * Each form of a field that PVit filled must hold the expected value, so
+     * an empty snake_case key cannot hide a different camelCase one.
+     *
+     * @param  array<mixed>  $answer
+     * @param  list<string>  $keys
+     */
+    private function onlyHolds(array $answer, array $keys, string $expected): bool
+    {
+        foreach ($keys as $key) {
+            $value = $answer[$key] ?? null;
+            if ($value !== null && $value !== '' && (! is_scalar($value) || (string) $value !== $expected)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -139,9 +156,17 @@ final class PvitClient
             $url = rtrim((string) $this->config('checkout_base_url'), '/') . '/' . $url;
         }
 
-        return str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL) !== false
-            ? PvitPaymentLink::checkout($url)
-            : null;
+        return $this->isCheckoutUrl($url) ? PvitPaymentLink::checkout($url) : null;
+    }
+
+    /** https only, and no credentials before the host (https://a@evil.example opens evil.example). */
+    private function isCheckoutUrl(string $url): bool
+    {
+        $parts = parse_url($url);
+
+        return str_starts_with($url, 'https://')
+            && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && is_array($parts) && ! isset($parts['user']) && ! isset($parts['pass']);
     }
 
     /**
