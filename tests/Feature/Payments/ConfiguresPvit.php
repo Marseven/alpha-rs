@@ -40,14 +40,22 @@ trait ConfiguresPvit
         ]);
     }
 
-    protected function linkResponse(string $url = 'https://checkout.mypvit.pro/PAY1'): \GuzzleHttp\Promise\PromiseInterface
+    /**
+     * Link answer as PVit sent it in production (2026-12-17): snake_case keys,
+     * status_code as a string, our reference echoed back. An override set to
+     * null removes the key.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    protected function linkResponse(mixed $url = 'https://checkout.mypvit.pro/PAY1', array $overrides = []): \Closure
     {
-        return Http::response([
-            'url' => $url,
-            'merchantReferenceId' => 'IGNORED',
+        return fn (\Illuminate\Http\Client\Request $request) => Http::response(array_filter([
             'status' => 'SUCCESS',
-            'statusCode' => 200,
-        ]);
+            'status_code' => '200',
+            'merchant_reference_id' => $request['reference'],
+            'url' => $url,
+            ...$overrides,
+        ], fn (mixed $value) => $value !== null));
     }
 
     protected function statusResponse(string $status, float $amount, string $reference): \GuzzleHttp\Promise\PromiseInterface

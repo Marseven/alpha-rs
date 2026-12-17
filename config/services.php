@@ -57,6 +57,8 @@ return [
         'callback_url_code' => env('PVIT_CALLBACK_URL_CODE'),
         'success_url_code' => env('PVIT_SUCCESS_URL_CODE'),
         'failure_url_code' => env('PVIT_FAILURE_URL_CODE'),
+        // Checkout page that opens a short key answered by the link API.
+        'checkout_base_url' => env('PVIT_CHECKOUT_BASE_URL') ?: 'https://checkout.mypvit.pro',
         // Random secret embedded in the webhook URL (/notify/pvit/{token}).
         'webhook_token' => env('PVIT_WEBHOOK_TOKEN'),
         // Who bears the PVit and operator fees: CUSTOMER (decided) or MERCHANT.

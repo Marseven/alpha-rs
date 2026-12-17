@@ -92,10 +92,18 @@ final class PvitGateway implements PaymentGateway
         }
 
         $this->payments->createPending($type, $entity, $reference, $amount);
-        Cache::put($this->linkKey($reference), $link, self::LINK_TTL);
+
+        if ($link->checkoutUrl === null) {
+            // Nothing to reopen on a double click: no link is cached.
+            Log::info('PVit charge: processed by PVit without a checkout page', ['trace' => $trace, 'reference' => $reference]);
+
+            return PaymentInitiation::redirect(route('payment.return', ['reference' => $reference]));
+        }
+
+        Cache::put($this->linkKey($reference), $link->checkoutUrl, self::LINK_TTL);
         Log::info('PVit charge: checkout link issued', ['trace' => $trace, 'reference' => $reference]);
 
-        return PaymentInitiation::redirect($link);
+        return PaymentInitiation::redirect($link->checkoutUrl);
     }
 
     private function refused(PvitException $e, string $reference, string $trace): PaymentInitiation

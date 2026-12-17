@@ -33,9 +33,15 @@ class PvitGatewayTest extends TestCase
 
     private function fakeHappyPath(): void
     {
+        $this->fakeLink('https://checkout.mypvit.pro/PAY1');
+    }
+
+    /** @param  array<string, mixed>  $overrides */
+    private function fakeLink(mixed $url, array $overrides = []): void
+    {
         Http::fake([
             'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
-            'api.pvit.test/LINKCODE/link*' => $this->linkResponse(),
+            'api.pvit.test/LINKCODE/link*' => $this->linkResponse($url, $overrides),
         ]);
     }
 
@@ -168,6 +174,134 @@ class PvitGatewayTest extends TestCase
             && $request['callback_url_code'] === 'CALLBACK1'
             && ! array_key_exists('success_redirection_url_code', $request->data())
             && ! array_key_exists('failed_redirection_url_code', $request->data()));
+    }
+
+    /** The form given by docs.mypvit.pro: camelCase keys, numeric statusCode. */
+    public function test_the_documented_camel_case_answer_is_read(): void
+    {
+        Http::fake([
+            'api.pvit.test/v2/SECRETCODE/renew-secret*' => $this->secretResponse(),
+            'api.pvit.test/LINKCODE/link*' => fn (Request $request) => Http::response([
+                'url' => 'https://checkout.mypvit.pro/PAY23102400001',
+                'merchantReferenceId' => $request['reference'],
+                'status' => 'SUCCESS',
+                'statusCode' => 200,
+            ]),
+        ]);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertRedirect('https://checkout.mypvit.pro/PAY23102400001');
+
+        $this->assertSame(1, Payment::count());
+    }
+
+    /**
+     * Production 2026-12-17, lab mode: PVit simulated the transaction itself
+     * and answered our redirect code instead of a checkout page. The charge is
+     * recorded and the client sent to the return page, which asks the status
+     * API; nothing is cached, there is no checkout page to reopen.
+     */
+    #[DataProvider('redirectCodes')]
+    public function test_a_redirect_code_in_place_of_the_link_sends_the_client_to_the_return_page(string $code): void
+    {
+        $this->fakeLink($code);
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $response = $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+
+        $payment = Payment::where('quote_id', $quote->id)->sole();
+        $response->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
+        $this->assertSame(PaymentStatus::Pending->value, (int) $payment->status);
+        $this->assertEquals(50000, $payment->amount);
+        $this->assertFalse(Cache::has('payment:link:' . $payment->reference));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function redirectCodes(): array
+    {
+        return ['success code' => ['SUCCESS1'], 'failure code' => ['FAILURE1']];
+    }
+
+    public function test_a_short_key_is_opened_on_the_pvit_checkout(): void
+    {
+        $this->fakeLink('Ab12_cd-34');
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $quote->id)
+            ->assertRedirect('https://checkout.mypvit.pro/Ab12_cd-34');
+
+        $payment = Payment::where('quote_id', $quote->id)->sole();
+        $this->assertSame('https://checkout.mypvit.pro/Ab12_cd-34', Cache::get('payment:link:' . $payment->reference));
+    }
+
+    public function test_the_checkout_address_is_configurable(): void
+    {
+        config(['services.pvit.checkout_base_url' => 'https://checkout.pvit.test/']);
+        $this->fakeLink('KEY42');
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertRedirect('https://checkout.pvit.test/KEY42');
+    }
+
+    #[DataProvider('unusableLinks')]
+    public function test_an_unusable_link_is_refused(mixed $url): void
+    {
+        $this->fakeLink($url);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function unusableLinks(): array
+    {
+        return [
+            'empty' => [''],
+            'plain http' => ['http://checkout.mypvit.pro/PAY1'],
+            'https without host' => ['https://'],
+            'script' => ['javascript:alert(1)'],
+            'relative path' => ['../admin'],
+            'space' => ['PAY 1'],
+            'key too long' => [str_repeat('A', 65)],
+            'number' => [12345],
+        ];
+    }
+
+    #[DataProvider('unacceptedAnswers')]
+    public function test_an_answer_that_is_not_a_success_is_refused(array $overrides): void
+    {
+        $this->fakeLink('https://checkout.mypvit.pro/PAY1', $overrides);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unacceptedAnswers(): array
+    {
+        return [
+            'failed status' => [['status' => 'FAILED']],
+            'no status' => [['status' => null]],
+            'error status_code' => [['status_code' => '400']],
+            'error statusCode' => [['status_code' => null, 'statusCode' => 500]],
+            'another reference' => [['merchant_reference_id' => 'RSOTHER00000000']],
+            'another reference, camelCase' => [['merchant_reference_id' => null, 'merchantReferenceId' => 'RSOTHER00000000']],
+        ];
     }
 
     public function test_missing_configuration_aborts_before_calling_pvit(): void
