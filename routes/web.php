@@ -179,10 +179,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/folder', [FolderController::class, 'create']);
     Route::get('/list-folder', [FolderController::class, 'index'])->name('list-folder');
     Route::post('/folder/quote/{quote}', [FolderController::class, 'quote']);
-    // Starting a charge calls the PSP: POST + CSRF and throttled.
-    Route::post('/folder/pay/{folder}', [FolderController::class, 'pay'])->middleware('throttle:5,1');
+    // Starting a charge calls the PSP: POST + CSRF and throttled; admins only
+    // while PVit runs on its lab account (PVIT_LAB).
+    Route::post('/folder/pay/{folder}', [FolderController::class, 'pay'])->middleware(['throttle:5,1', 'payment.open']);
 
-    Route::post('/quote/pay/{quote}', [QuoteController::class, 'pay'])->middleware('throttle:5,1');
+    Route::post('/quote/pay/{quote}', [QuoteController::class, 'pay'])->middleware(['throttle:5,1', 'payment.open']);
     Route::get('/quote/payment/{quote}', [QuoteController::class, 'payment']);
 
     //secure document downloads (auth + policy + field whitelist)

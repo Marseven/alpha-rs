@@ -59,6 +59,9 @@ return [
         'failure_url_code' => env('PVIT_FAILURE_URL_CODE'),
         // Checkout page that opens a short key answered by the link API.
         'checkout_base_url' => env('PVIT_CHECKOUT_BASE_URL') ?: 'https://checkout.mypvit.pro',
+        // Lab account wired in: a simulated success would credit a real quote
+        // without money received, so only admins may start a charge.
+        'lab' => filter_var(env('PVIT_LAB', false), FILTER_VALIDATE_BOOLEAN),
         // Random secret embedded in the webhook URL (/notify/pvit/{token}).
         'webhook_token' => env('PVIT_WEBHOOK_TOKEN'),
         // Who bears the PVit and operator fees: CUSTOMER (decided) or MERCHANT.

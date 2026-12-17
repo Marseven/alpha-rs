@@ -120,6 +120,12 @@
                 </div>
 
                 <div class="border-t border-line bg-canvas px-6 py-6">
+                    @if (config('services.pvit.lab') && auth()->user()?->isPlatformAdmin())
+                        {{-- PVIT_LAB : seuls les administrateurs peuvent lancer un paiement. --}}
+                        <x-ui.alert type="warning" class="mb-5">
+                            <span><strong>Mode test PVit</strong> : paiement simulé, aucun débit réel. Les clients ne peuvent pas payer tant que <code>PVIT_LAB</code> est actif.</span>
+                        </x-ui.alert>
+                    @endif
                     <p class="text-center text-base text-ink-muted">Réglez vos frais d'assistance pour la poursuite de votre procédure.</p>
                     {{-- POST + CSRF : lancer un paiement appelle PVit, jamais sur un simple lien. --}}
                     <form method="POST" action="{{ url('quote/pay/' . $quote->id) }}" class="mt-5 flex justify-center">
