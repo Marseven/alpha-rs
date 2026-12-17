@@ -61,9 +61,10 @@ php artisan view:cache || true
 # le .env au runtime. Si des clés PVit ont été ajoutées au .env APRÈS un
 # précédent config:cache, elles manqueraient et le paiement échouerait
 # ("PVit configuration missing"). On vérifie ici qu'elles sont bien chargées
-# (noms des clés seulement, jamais leurs valeurs).
+# (noms des clés seulement, jamais leurs valeurs). Les codes de redirection
+# succès/échec sont facultatifs : la page de retour interroge l'API Statut.
 line "Vérification — config de paiement PVit"
-php artisan tinker --execute='$m=array_filter(["base_url","account_code","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","success_url_code","failure_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
+php artisan tinker --execute='$m=array_filter(["base_url","account_code","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
 
 line "Terminé"
 php artisan --version
