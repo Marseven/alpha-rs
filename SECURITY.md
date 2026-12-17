@@ -57,7 +57,7 @@ modèle de confiance est donc le suivant :
   par minute et par client, et à une interrogation de PVit par paiement toutes
   les 15 s ; le rechargement automatique s'arrête après 10 min.
 - La réponse de l'API lien n'ouvre que trois destinations : une URL `https://`
-  valide, une clé `[A-Za-z0-9_-]{1,64}` ouverte sur `PVIT_CHECKOUT_BASE_URL`, ou,
+  valide sans identifiants avant l'hôte, une clé `[A-Za-z0-9_-]{1,64}` ouverte sur `PVIT_CHECKOUT_BASE_URL`, ou,
   si PVit renvoie l'un de nos codes de redirection (transaction déjà simulée en
   mode lab), notre propre page `/paiement/retour`. Elle doit porter le statut
   `SUCCESS` et, si elle en renvoie une, notre référence ; sinon le paiement
