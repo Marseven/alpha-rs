@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Enums\SettlementOutcome;
 use App\Http\Requests\PvitNotificationRequest;
 use App\Services\Payments\PaymentSettlementService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 /**
  * PVit status notification. The settlement service confirms the payment with
- * the PVit status API before anything changes; PVit requires an HTTP 200 that
- * echoes the transactionId and code it sent (never hard-coded).
+ * the PVit status API before anything changes: the payload alone never
+ * credits anything.
+ *
+ * PVit requires an HTTP 200 echoing the transactionId and code it sent (never
+ * hard-coded), or it marks the notification as failed and a lab simulation is
+ * not complete (docs.mypvit.pro/fr/webhooks/status). The answer is therefore
+ * the same whatever the outcome, which only goes to the log; a payment left
+ * pending is checked again by payments:reconcile.
  */
 final class PvitWebhookController extends Controller
 {
@@ -23,19 +29,14 @@ final class PvitWebhookController extends Controller
             $request->validated('transactionId'),
         );
 
-        return match ($outcome) {
-            SettlementOutcome::Paid,
-            SettlementOutcome::AlreadySettled,
-            SettlementOutcome::Declined => response()->json([
-                'transactionId' => $request->input('transactionId'),
-                'responseCode' => $request->input('code'),
-            ]),
-            SettlementOutcome::UnknownReference => response()->json(['message' => 'Unknown reference'], 404),
-            // Not confirmed yet: PVit may retry, payments:reconcile will in any case.
-            SettlementOutcome::NotConfirmed,
-            SettlementOutcome::ProviderUnavailable => response()->json(['message' => 'Not confirmed'], 503),
-            SettlementOutcome::AmountMismatch => response()->json(['message' => 'Amount mismatch'], 422),
-            SettlementOutcome::InvalidState => response()->json(['message' => 'Invalid state'], 409),
-        };
+        Log::info('PVit webhook settled', [
+            'merchant_reference_id' => $request->validated('merchantReferenceId'),
+            'outcome' => $outcome->value,
+        ]);
+
+        return response()->json([
+            'transactionId' => $request->input('transactionId'),
+            'responseCode' => $request->input('code'),
+        ]);
     }
 }
