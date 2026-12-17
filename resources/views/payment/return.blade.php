@@ -1,10 +1,10 @@
 @extends('layouts.public')
 
-{{-- Retour du client après paiement : lecture seule, l'état vient du webhook confirmé. --}}
+{{-- Retour du client après paiement : l'état vient de nos données, confirmé auprès de PVit, jamais de l'URL. --}}
 @php
     $state = match ((int) $payment->status) {
         5 => 'paid',
-        3 => 'declined',
+        3, 4 => 'declined', // refusé, ou expiré sans confirmation
         default => 'pending',
     };
     $heading = [
@@ -17,6 +17,8 @@
     $retryUrl = $quote ? url('quote/payment/' . $quote->id) : route('profil');
     $amount = number_format((float) $payment->amount, 0, ',', ' ') . ' XAF';
     $paidAt = $payment->paid_at ? \Illuminate\Support\Carbon::parse($payment->paid_at)->format('d/m/Y H:i') : '—';
+    // Auto-reload only for a recent payment: past 10 min, the client reloads by hand.
+    $autoRefresh = $state === 'pending' && $payment->created_at?->gt(now()->subMinutes(10));
 @endphp
 
 @section('title', $heading)
@@ -31,10 +33,10 @@
                 <p class="mt-3 text-base text-ink-muted">Votre paiement a bien été reçu. Un reçu récapitulatif est disponible ci-dessous.</p>
             @elseif ($state === 'pending')
                 <p class="mt-3 text-base text-ink-muted">
-                    @if ($issue === 'echec')
-                        PVit signale que le paiement n'a pas abouti. Nous attendons sa confirmation définitive avant de mettre à jour votre dossier.
-                    @else
+                    @if ($autoRefresh)
                         Nous attendons la confirmation de votre opérateur, en général en moins de 3 minutes. Cette page se met à jour automatiquement ; vous pouvez aussi la quitter, votre espace client sera mis à jour dès la confirmation.
+                    @else
+                        Votre opérateur n'a pas encore confirmé ce paiement. Rechargez cette page dans quelques minutes ; votre espace client sera mis à jour dès la confirmation.
                     @endif
                 </p>
             @else
@@ -128,9 +130,9 @@
     </section>
 @endsection
 
-@if ($state === 'pending')
+@if ($autoRefresh)
     @push('scripts')
-        {{-- L'état est écrit par le webhook : on relit simplement la page. --}}
+        {{-- Chaque rechargement redemande le statut à PVit (au plus une fois toutes les 15 s). --}}
         <script>setTimeout(function () { window.location.reload(); }, 10000);</script>
     @endpush
 @endif

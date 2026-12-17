@@ -149,6 +149,27 @@ class PvitGatewayTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
+    /**
+     * Production 2026-12-17: the redirect URLs could not be created in the PVit
+     * dashboard. Without them the link is still requested, the fields are left
+     * out rather than sent empty, and the outcome is read from the status API.
+     */
+    public function test_link_request_leaves_out_redirect_codes_that_are_not_configured(): void
+    {
+        $this->fakeHappyPath();
+        config(['services.pvit.success_url_code' => null, 'services.pvit.failure_url_code' => '']);
+        $owner = $this->makeUser();
+
+        $this->actingAs($owner)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->assertRedirect('https://checkout.mypvit.pro/PAY1');
+
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/link')
+            && $request['callback_url_code'] === 'CALLBACK1'
+            && ! array_key_exists('success_redirection_url_code', $request->data())
+            && ! array_key_exists('failed_redirection_url_code', $request->data()));
+    }
+
     public function test_missing_configuration_aborts_before_calling_pvit(): void
     {
         Http::fake();

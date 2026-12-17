@@ -157,7 +157,7 @@ Les routes sont regroupées par espace dans `routes/web.php` :
   `/notify/pvit/{jeton}` n'est pas signé par PVit : chaque notification est
   confirmée par l'API Statut avant que `PaymentSettlementService` ne change un
   état ; `payments:reconcile` rattrape les webhooks perdus ; la page de retour
-  est en lecture seule. Montant résolu par `PaymentAmountResolver`. Voir
+  ignore l'URL et confirme un paiement en attente par l'API Statut. Montant résolu par `PaymentAmountResolver`. Voir
   [`docs/modules/pvit.md`](modules/pvit.md).
 - **Simulateur** (`Simulator`/`SimulatorItem`) : estimation de coûts.
 - **Annuaire d'hôpitaux** (`Hospital`) + pathologies (`Sick`).
@@ -271,7 +271,8 @@ mailables sont envoyés **en ligne** via la connexion `sync`.
 | `PVIT_BASE_URL` | API PVit (défaut `https://api.mypvit.pro`) |
 | `PVIT_ACCOUNT_CODE` / `PVIT_SECRET_PASSWORD` | Compte d'opération et mot de passe de l'API Renew Secret |
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
-| `PVIT_CALLBACK_URL_CODE` / `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Codes des URL déclarées chez PVit |
+| `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
+| `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour |
 | `PVIT_WEBHOOK_TOKEN` | Jeton aléatoire de l'URL du webhook |
 | `PVIT_OWNER_CHARGE` | Frais PVit à la charge de `CUSTOMER` (défaut) ou `MERCHANT` |
 | `QUOTE_PAYMENT_AMOUNT` | Frais de repli pour un devis dont le service n'a pas de prix |
