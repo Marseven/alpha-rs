@@ -54,7 +54,8 @@ modèle de confiance est donc le suivant :
   l'audit du 2026-12-15). Un paiement encore en attente y est confirmé
   serveur à serveur par l'API Statut, via `PaymentSettlementService` (mêmes
   règles que le webhook : montant, idempotence, état) ; limitée à 20 visites
-  par minute et par client.
+  par minute et par client, et à une interrogation de PVit par paiement toutes
+  les 15 s ; le rechargement automatique s'arrête après 10 min.
 - `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
   attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
   si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
