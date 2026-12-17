@@ -45,8 +45,7 @@ final class PvitClient
     public function createPaymentLink(string $reference, int $amount, string $product): string
     {
         $this->assertConfigured([
-            'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_link',
-            'callback_url_code', 'success_url_code', 'failure_url_code',
+            'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
         ]);
 
         $response = $this->authorized(fn (string $secret) => $this->http($secret)
@@ -59,11 +58,9 @@ final class PvitClient
                 'transaction_type' => 'PAYMENT',
                 'merchant_operation_account_code' => $this->config('account_code'),
                 'callback_url_code' => $this->config('callback_url_code'),
-                'success_redirection_url_code' => $this->config('success_url_code'),
-                'failed_redirection_url_code' => $this->config('failure_url_code'),
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
-            ]));
+            ] + $this->redirectionCodes()));
 
         $url = $response->json('url');
 
@@ -186,6 +183,22 @@ final class PvitClient
         if ($missing !== []) {
             throw PvitException::configuration($missing);
         }
+    }
+
+    /**
+     * Redirect URL codes, only when configured. They could not be created in
+     * the PVit dashboard (production, 2026-12-17): an empty code is left out
+     * rather than sent, and the return page reads the outcome from the status
+     * API instead of trusting the redirect.
+     *
+     * @return array<string, string>
+     */
+    private function redirectionCodes(): array
+    {
+        return array_filter([
+            'success_redirection_url_code' => (string) $this->config('success_url_code'),
+            'failed_redirection_url_code' => (string) $this->config('failure_url_code'),
+        ], fn (string $code) => $code !== '');
     }
 
     private function config(string $key): mixed
