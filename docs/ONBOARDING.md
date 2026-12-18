@@ -271,6 +271,7 @@ mailables sont envoyés **en ligne** via la connexion `sync`.
 | `PVIT_BASE_URL` | API PVit (défaut `https://api.mypvit.pro`) |
 | `PVIT_ACCOUNT_CODE` / `PVIT_SECRET_PASSWORD` | Compte d'opération et mot de passe de l'API Renew Secret |
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
+| `PVIT_URL_CODE_PAYMENT` / `PVIT_URL_CODE_KYC` | Facultatifs : API REST et KYC de la commande de test `pvit:sandbox-payment` |
 | `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
 | `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour |
 | `PVIT_LAB` | `true` en mode lab PVit : seuls les administrateurs peuvent payer (défaut `false`) |

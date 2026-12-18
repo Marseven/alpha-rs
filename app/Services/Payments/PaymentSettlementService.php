@@ -64,8 +64,9 @@ final class PaymentSettlementService
     }
 
     /**
-     * Close a payment nobody could confirm in time (PENDING -> CANCELLED).
-     * Only the reconciliation calls it, after a last unconfirmed inquiry.
+     * Close a payment nobody could confirm in time (PENDING -> CANCELLED):
+     * payments:reconcile after a last unconfirmed inquiry, or
+     * pvit:sandbox-payment when PVit refused the REST request.
      */
     public function expire(Payment $payment): bool
     {

@@ -10,6 +10,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
@@ -78,6 +79,79 @@ final class PvitClient
     }
 
     /**
+     * Charge a mobile money account directly (service RESTFUL). Only the
+     * sandbox command uses it: in sandbox the payment link creates no
+     * transaction, while the production checkout stays on the link. The final
+     * status arrives through the callback.
+     *
+     * @return array<string, mixed> PVit body: status (PENDING|SUCCESS), reference_id, operator, message…
+     *
+     * @throws PvitException
+     */
+    public function initiateRestPayment(string $reference, int $amount, string $msisdn, string $operator): array
+    {
+        $this->assertConfigured([
+            'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_payment', 'callback_url_code',
+        ]);
+
+        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+            ->withHeaders(['X-Callback-MediaType' => 'application/json'])
+            ->post('/v2/' . $this->config('url_code_payment') . '/rest', [
+                'agent' => 'RELIEFSERVICES',
+                'amount' => $amount,
+                'product' => 'SANDBOX',
+                'reference' => $reference,
+                'service' => 'RESTFUL',
+                'callback_url_code' => $this->config('callback_url_code'),
+                'customer_account_number' => $msisdn,
+                'merchant_operation_account_code' => $this->config('account_code'),
+                'transaction_type' => 'PAYMENT',
+                'owner_charge' => $this->config('owner_charge'),
+                'owner_charge_operator' => $this->config('owner_charge'),
+                'free_info' => 'pvit:sandbox-payment',
+                'operator_code' => $operator,
+            ]));
+
+        $answer = $response->json();
+        $status = is_array($answer) && is_string($answer['status'] ?? null) ? strtoupper($answer['status']) : null;
+
+        if (! $response->successful() || ! in_array($status, ['PENDING', 'SUCCESS'], true)
+            || ! $this->onlyHolds($answer, ['status_code', 'statusCode'], '200')
+            || ! $this->onlyHolds($answer, ['merchant_reference_id', 'merchantReferenceId'], $reference)) {
+            throw PvitException::gateway('rest', $response->status(), Str::limit($response->body(), 300));
+        }
+
+        return $answer;
+    }
+
+    /**
+     * Name of the holder of a mobile money account (KYC API).
+     *
+     * @throws PvitException
+     */
+    public function customerKyc(string $msisdn, string $operator): string
+    {
+        $this->assertConfigured(['base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_kyc']);
+
+        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+            ->get('/v2/' . $this->config('url_code_kyc') . '/kyc', [
+                'customerAccountNumber' => $msisdn,
+                'operatorCode' => $operator,
+            ]));
+
+        $name = $response->json('data.firstname');
+
+        if (! $response->successful() || ! is_string($name) || trim($name) === '') {
+            // The holder's name lives in "data": never in an exception message.
+            $safe = is_array($response->json()) ? (string) json_encode(Arr::except($response->json(), ['data'])) : '';
+
+            throw PvitException::gateway('kyc', $response->status(), Str::limit($safe, 300));
+        }
+
+        return trim($name);
+    }
+
+    /**
      * Server-to-server status of a transaction, by our merchant reference.
      *
      * @return array<string, mixed> PVit body: status (PENDING|SUCCESS|FAILED|AMBIGUOUS), amount, operator…
@@ -122,11 +196,15 @@ final class PvitClient
      * Each form of a field that PVit filled must hold the expected value, so
      * an empty snake_case key cannot hide a different camelCase one.
      *
-     * @param  array<mixed>  $answer
+     * @param  array<mixed>|mixed  $answer
      * @param  list<string>  $keys
      */
-    private function onlyHolds(array $answer, array $keys, string $expected): bool
+    private function onlyHolds(mixed $answer, array $keys, string $expected): bool
     {
+        if (! is_array($answer)) {
+            return false;
+        }
+
         foreach ($keys as $key) {
             $value = $answer[$key] ?? null;
             if ($value !== null && $value !== '' && (! is_scalar($value) || (string) $value !== $expected)) {
