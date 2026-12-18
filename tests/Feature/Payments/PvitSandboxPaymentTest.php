@@ -7,6 +7,7 @@ namespace Tests\Feature\Payments;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
@@ -69,6 +70,13 @@ class PvitSandboxPaymentTest extends TestCase
         return $this->artisan('pvit:sandbox-payment', ['amount' => $amount, 'msisdn' => $msisdn, '--wait' => 30, ...$options]);
     }
 
+    /** The operator confirms the charge once KYC answered. */
+    private function runConfirmed(int|string $amount = 500, string $msisdn = '074111111', array $options = []): \Illuminate\Testing\PendingCommand
+    {
+        return $this->runCommand($amount, $msisdn, $options)
+            ->expectsConfirmation(sprintf('Débiter %s XAF sur %s ?', number_format((int) $amount, 0, ',', ' '), substr($msisdn, 0, 3) . '***' . substr($msisdn, -3)), 'yes');
+    }
+
     public function test_it_refuses_to_run_outside_lab_mode(): void
     {
         config(['services.pvit.lab' => false]);
@@ -90,6 +98,7 @@ class PvitSandboxPaymentTest extends TestCase
             'operator not a code' => [500, '074111111', ['--operator' => 'airtel money']],
             'amount zero' => [0, '074111111', []],
             'amount not a number' => ['1e3', '074111111', []],
+            'amount above the 5 000 XAF cap' => [5001, '074111111', []],
         ];
     }
 
@@ -119,7 +128,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit();
 
-        $this->runCommand()->expectsOutputToContain('John Doe')->assertSuccessful();
+        $this->runConfirmed()->expectsOutputToContain('John Doe')->assertSuccessful();
 
         Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'https://api.pvit.test/v2/KYCCODE/kyc?')
             && $r->method() === 'GET'
@@ -142,7 +151,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit();
 
-        $this->runCommand(750, '077222333')->assertSuccessful();
+        $this->runConfirmed(750, '077222333')->assertSuccessful();
         $reference = Payment::sole()->reference;
 
         Http::assertSent(fn (Request $r) => $r->url() === 'https://api.pvit.test/v2/PAYCODE/rest'
@@ -166,7 +175,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit('PENDING');
 
-        $this->runCommand(500)->expectsOutputToContain('en attente')->assertSuccessful();
+        $this->runConfirmed(500)->expectsOutputToContain('en attente')->assertSuccessful();
 
         $payment = Payment::sole();
         $this->assertSame(PaymentStatus::Pending->value, (int) $payment->status);
@@ -180,7 +189,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit('SUCCESS', 500);
 
-        $this->runCommand(500)->expectsOutputToContain('PAYÉ')->assertSuccessful();
+        $this->runConfirmed(500)->expectsOutputToContain('PAYÉ')->assertSuccessful();
 
         $this->assertSame(PaymentStatus::Paid->value, (int) Payment::sole()->status);
     }
@@ -189,7 +198,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit('FAILED', 1500);
 
-        $this->runCommand(1500)->expectsOutputToContain('REFUSÉ')->assertSuccessful();
+        $this->runConfirmed(1500)->expectsOutputToContain('REFUSÉ')->assertSuccessful();
 
         $this->assertSame(PaymentStatus::Refused->value, (int) Payment::sole()->status);
     }
@@ -198,7 +207,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit(overrides: ['rest' => Http::response(['status' => 'FAILED', 'status_code' => '400', 'message' => 'Invalid operator'], 400)]);
 
-        $this->runCommand()->assertFailed();
+        $this->runConfirmed()->assertFailed();
 
         $payment = Payment::sole();
         $this->assertSame(PaymentStatus::Cancelled->value, (int) $payment->status);
@@ -210,7 +219,7 @@ class PvitSandboxPaymentTest extends TestCase
     {
         $this->fakePvit(overrides: ['rest' => Http::response(['status' => 'PENDING', 'status_code' => '200', 'merchant_reference_id' => 'RSOTHER00000000'])]);
 
-        $this->runCommand()->assertFailed();
+        $this->runConfirmed()->assertFailed();
 
         $this->assertSame(PaymentStatus::Cancelled->value, (int) Payment::sole()->status);
     }
@@ -223,11 +232,62 @@ class PvitSandboxPaymentTest extends TestCase
         });
         $this->fakePvit();
 
-        $this->runCommand(500, '074111111')->assertSuccessful();
+        $this->runConfirmed(500, '074111111')->assertSuccessful();
 
         $logs = json_encode($logged, JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString('074111111', $logs);
         $this->assertStringNotContainsString('John Doe', $logs);
         $this->assertStringContainsString('074***111', $logs);
+    }
+
+    public function test_nothing_is_charged_when_the_operator_does_not_confirm(): void
+    {
+        $this->fakePvit();
+
+        $this->runCommand()
+            ->expectsConfirmation('Débiter 500 XAF sur 074***111 ?', 'no')
+            ->assertFailed();
+
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/rest'));
+        $this->assertSame(0, Payment::count());
+    }
+
+    /** A timeout may hide a request PVit did process: the payment is not closed, its result is awaited. */
+    public function test_a_rest_timeout_keeps_the_payment_pending_and_waits_for_its_result(): void
+    {
+        $this->fakePvit('PENDING', overrides: ['rest' => fn () => throw new ConnectionException('Operation timed out')]);
+
+        $this->runConfirmed()->expectsOutputToContain('inconnu')->assertSuccessful();
+
+        $this->assertSame(PaymentStatus::Pending->value, (int) Payment::sole()->status);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/status'));
+    }
+
+    public function test_pvit_error_bodies_never_reach_the_logs(): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$logged) {
+            $logged[] = [$e->message, $e->context];
+        });
+        $this->fakePvit(overrides: ['rest' => Http::response(['status' => 'FAILED', 'message' => 'Compte de JEAN MBA, +241 74 11 11 11 refusé'], 400)]);
+
+        $this->runConfirmed()->expectsOutputToContain('JEAN MBA')->assertFailed();
+
+        $logs = json_encode($logged, JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('JEAN MBA', $logs);
+        $this->assertStringNotContainsString('74 11 11 11', $logs);
+    }
+
+    public function test_an_unexpected_answer_shape_does_not_crash_the_command(): void
+    {
+        $this->fakePvit(overrides: ['rest' => fn (Request $r) => Http::response([
+            'status' => 'PENDING',
+            'status_code' => '200',
+            'merchant_reference_id' => $r['reference'],
+            'reference_id' => ['PAY1'],
+            'message' => ['nested' => 'x'],
+        ])]);
+
+        $this->runConfirmed()->assertSuccessful();
     }
 }

@@ -23,16 +23,21 @@ use Illuminate\Support\Str;
  * the REST API; the production checkout stays on the link.
  *
  * The pending payment is tied to no folder or quote, so the real webhook and
- * settlement loop runs without any record ending up paid. The phone number
- * is masked and the holder's name never logged; the console shows both.
+ * settlement loop runs without any record ending up paid. PVIT_LAB is only a
+ * local flag, so the amount is capped and every charge confirmed by hand. The
+ * phone number is masked and no PVit body is ever logged (it may hold the
+ * holder's name or number); the console shows them.
  */
 final class PvitSandboxPayment extends Command
 {
     /** Seconds between two looks at the payment while waiting for the result. */
     private const POLL_SECONDS = 10;
 
+    /** The checklist needs amounts around 1 000 XAF: anything above is a mistake. */
+    private const MAX_AMOUNT = 5000;
+
     protected $signature = 'pvit:sandbox-payment
-        {amount : Montant en XAF (lab : moins de 1 000 réussit, plus de 1 000 échoue)}
+        {amount : Montant en XAF, 5 000 au plus (lab : moins de 1 000 réussit, plus de 1 000 échoue)}
         {msisdn : Numéro mobile money gabonais, 9 chiffres (ex. 074111111)}
         {--operator=AIRTEL_MONEY : Code opérateur PVit}
         {--wait=120 : Secondes d\'attente du résultat final (0 à 600)}';
@@ -62,19 +67,44 @@ final class PvitSandboxPayment extends Command
         $this->info("KYC : titulaire « {$holder} » ({$operator}).");
         Log::info('PVit sandbox: KYC answered', ['msisdn' => $masked, 'operator' => $operator]);
 
+        // Non-interactive runs answer no: a script can never charge by itself.
+        if (! $this->confirm(sprintf('Débiter %s XAF sur %s ?', number_format($amount, 0, ',', ' '), $masked))) {
+            $this->warn("Annulé : rien n'a été débité.");
+
+            return self::FAILURE;
+        }
+
         $payment = $payments->createSandboxPending('RS' . Str::upper(Str::random(14)), $amount);
 
         try {
             $answer = $client->initiateRestPayment($payment->reference, $amount, $msisdn, $operator);
         } catch (PvitException $e) {
-            $settlement->expire($payment); // never reached PVit as a transaction: closed, not left pending
+            return $this->restFailed($e, $payment, $settlement, $masked, $wait);
+        }
+
+        Log::info('PVit sandbox: REST charge accepted', ['reference' => $payment->reference, 'amount' => $amount, 'msisdn' => $masked, 'status' => $answer['status']]);
+        $this->line(sprintf('Paiement %s : %s (PVit %s) — %s', $payment->reference, $answer['status'], $this->text($answer['reference_id'] ?? null), $this->text($answer['message'] ?? null)));
+
+        $this->report($this->waitForResult($payment, $settlement, $wait), $wait);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * PVit refused the request: no transaction, the payment is closed. A
+     * timeout says nothing (PVit may have processed it): the payment stays
+     * pending and its result is awaited, so nobody charges twice.
+     */
+    private function restFailed(PvitException $e, Payment $payment, PaymentSettlementService $settlement, string $masked, int $wait): int
+    {
+        if ($e->reason !== 'transport') {
+            $settlement->expire($payment);
 
             return $this->failed('REST', $e, $masked, $payment->reference);
         }
 
-        Log::info('PVit sandbox: REST charge accepted', ['reference' => $payment->reference, 'amount' => $amount, 'msisdn' => $masked, 'status' => $answer['status']]);
-        $this->line(sprintf('Paiement %s : %s (PVit %s) — %s', $payment->reference, $answer['status'], $answer['reference_id'] ?? '—', $answer['message'] ?? ''));
-
+        Log::warning('PVit sandbox: REST outcome unknown', ['reference' => $payment->reference, 'msisdn' => $masked, 'reason' => $e->reason]);
+        $this->warn("Résultat inconnu : PVit n'a pas répondu ({$e->getMessage()}). Le paiement {$payment->reference} reste en attente ; ne relancez pas avant le résultat.");
         $this->report($this->waitForResult($payment, $settlement, $wait), $wait);
 
         return self::SUCCESS;
@@ -89,7 +119,7 @@ final class PvitSandboxPayment extends Command
             'operator' => $this->option('operator'),
             'wait' => $this->option('wait'),
         ], [
-            'amount' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'amount' => ['required', 'integer', 'min:1', 'max:' . self::MAX_AMOUNT],
             'msisdn' => ['required', 'regex:/\A0[67]\d{7}\z/'],
             'operator' => ['required', 'regex:/\A[A-Z][A-Z_]{2,31}\z/'],
             'wait' => ['required', 'integer', 'min:0', 'max:600'],
@@ -151,11 +181,17 @@ final class PvitSandboxPayment extends Command
         };
     }
 
+    /** The body PVit sent goes to the console only: it may hold a name or a number. */
     private function failed(string $step, PvitException $e, string $masked, ?string $reference = null): int
     {
-        Log::warning("PVit sandbox: {$step} failed", ['reference' => $reference, 'msisdn' => $masked, 'reason' => $e->reason, 'error' => $e->getMessage()]);
+        Log::warning("PVit sandbox: {$step} failed", ['reference' => $reference, 'msisdn' => $masked, 'reason' => $e->reason, 'http_status' => $e->httpStatus]);
         $this->error("{$step} refusé par PVit ({$e->reason}) : {$e->getMessage()}");
 
         return self::FAILURE;
+    }
+
+    private function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '—';
     }
 }
