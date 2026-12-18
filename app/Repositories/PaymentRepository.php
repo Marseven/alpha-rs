@@ -62,6 +62,24 @@ final class PaymentRepository
     }
 
     /**
+     * PENDING payment of a PVit lab test (pvit:sandbox-payment): tied to no
+     * folder or quote and to no client, so no real record can end up paid.
+     */
+    public function createSandboxPending(string $reference, int $amount): Payment
+    {
+        $payment = new Payment();
+        $payment->customer_id = '0';
+        $payment->description = 'Test sandbox PVit (pvit:sandbox-payment)';
+        $payment->reference = $reference;
+        $payment->amount = $amount;
+        $payment->status = PaymentStatus::Pending->value;
+        $payment->time_out = 30;
+        $payment->save();
+
+        return $payment;
+    }
+
+    /**
      * PENDING payments old enough for their webhook to have arrived, oldest
      * first, bounded so one run stays short.
      *

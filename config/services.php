@@ -53,6 +53,9 @@ return [
         'url_code_secret' => env('PVIT_URL_CODE_SECRET'),
         'url_code_link' => env('PVIT_URL_CODE_LINK'),
         'url_code_status' => env('PVIT_URL_CODE_STATUS'),
+        // REST and KYC APIs: only the pvit:sandbox-payment command needs them.
+        'url_code_payment' => env('PVIT_URL_CODE_PAYMENT'),
+        'url_code_kyc' => env('PVIT_URL_CODE_KYC'),
         // Codes of the URLs declared in the dashboard: webhook, success, failure.
         'callback_url_code' => env('PVIT_CALLBACK_URL_CODE'),
         'success_url_code' => env('PVIT_SUCCESS_URL_CODE'),
