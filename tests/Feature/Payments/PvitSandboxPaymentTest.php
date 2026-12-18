@@ -171,6 +171,18 @@ class PvitSandboxPaymentTest extends TestCase
             && is_string($r['agent']) && is_string($r['product']) && is_string($r['free_info']));
     }
 
+    /** PVit answered 422 "Field 'free_info' information must not exceed 15 characters". */
+    public function test_the_rest_charge_keeps_free_info_within_pvit_limit(): void
+    {
+        $this->fakePvit();
+
+        $this->runConfirmed(500)->assertSuccessful();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/rest')
+            && is_string($r['free_info'])
+            && mb_strlen($r['free_info']) <= 15);
+    }
+
     public function test_a_pending_answer_creates_a_pending_payment_tied_to_no_quote_or_folder(): void
     {
         $this->fakePvit('PENDING');

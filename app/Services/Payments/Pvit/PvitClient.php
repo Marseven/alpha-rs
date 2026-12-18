@@ -108,7 +108,7 @@ final class PvitClient
                 'transaction_type' => 'PAYMENT',
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
-                'free_info' => 'pvit:sandbox-payment',
+                'free_info' => 'SANDBOX TEST', // PVit caps free_info at 15 characters
                 'operator_code' => $operator,
             ]));
 
