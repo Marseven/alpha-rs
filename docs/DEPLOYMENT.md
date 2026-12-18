@@ -85,6 +85,7 @@ SESSION_DRIVER=database
 # Paiement PVit (cf. SECURITY.md et docs/modules/pvit.md)
 PVIT_ACCOUNT_CODE=ACC_... ; PVIT_SECRET_PASSWORD=...
 PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
+PVIT_URL_CODE_PAYMENT=... ; PVIT_URL_CODE_KYC=...   # facultatifs : commande de test sandbox seulement
 PVIT_CALLBACK_URL_CODE=...   # 12 caractères max : le CODE de l'URL, pas l'URL
 PVIT_SUCCESS_URL_CODE=      # facultatif (voir étape 3 ci-dessous)
 PVIT_FAILURE_URL_CODE=      # facultatif
@@ -103,7 +104,8 @@ QUOTE_PAYMENT_AMOUNT=50000
 1. **Comptes** : relever le code du compte d'opération (`ACC_…`) ; en sandbox,
    le « Compte TEST ».
 2. **APIs** : définir le mot de passe de l'API Renew Secret et relever les codes
-   URL des API *renew-secret*, *link* et *status*.
+   URL des API *renew-secret*, *link* et *status*, plus *rest* et *kyc* pour la
+   validation en sandbox (ci-dessous).
 3. **Urls** : déclarer l'URL de callback et relever son code (12 caractères max) :
    - Callback : `https://reliefservices.net/notify/pvit/<PVIT_WEBHOOK_TOKEN>`
    - Redirections : **facultatives chez nous**. La page `/paiement/retour` déduit
@@ -122,8 +124,40 @@ QUOTE_PAYMENT_AMOUNT=50000
    vrai devis sans encaissement). Le repasser à `false`, ou le retirer, en même
    temps que les identifiants live, puis relancer `deploy.sh`.
 6. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
-   chargées), puis réussir en sandbox les 2 paiements acceptés (montant < 1 000 XAF)
-   et les 2 refusés (> 1 000 XAF) exigés par PVit avant la mise en production.
+   chargées), puis passer la validation sandbox ci-dessous.
+
+## Validation sandbox PVit (avant la mise en production)
+
+PVit exige, sur le compte de lab : au moins 2 paiements réussis (montant
+< 1 000 XAF), au moins 2 échoués (> 1 000 XAF), le callback acquitté à chaque
+fois, l'API KYC et l'API Statut qui répondent. Le support PVit (2026-12-18) :
+en sandbox, le **lien de paiement ne crée aucune transaction** ; les tests
+passent par l'**API REST**. Le parcours client en production reste sur le lien.
+
+Prérequis dans le `.env` : `PVIT_LAB=true`, `PVIT_URL_CODE_PAYMENT` (API *rest*)
+et `PVIT_URL_CODE_KYC` (API *kyc*), puis `bash deploy.sh`. La commande refuse de
+tourner sans `PVIT_LAB=true`, donc elle ne peut jamais débiter en live.
+
+```
+cd ~/domains/reliefservices.net/public_html
+/opt/alt/php82/usr/bin/php artisan pvit:sandbox-payment 500 074111111
+/opt/alt/php82/usr/bin/php artisan pvit:sandbox-payment 900 074111111
+/opt/alt/php82/usr/bin/php artisan pvit:sandbox-payment 1500 074111111
+/opt/alt/php82/usr/bin/php artisan pvit:sandbox-payment 2000 074111111
+```
+
+Remplacer `074111111` (numéro des exemples de la doc PVit) par le numéro de
+test que fournit PVit. Option `--operator=` : seul `AIRTEL_MONEY` figure dans la
+doc ; le code de Moov est à demander à PVit.
+
+Chaque commande affiche le titulaire donné par l'API KYC, crée un paiement en
+attente rattaché à **aucun devis ni dossier** (rien de réel n'est crédité),
+lance le paiement REST, puis attend au plus 2 min (`--wait=`) le résultat :
+webhook PVit, ou API Statut interrogée toutes les 10 s. Attendu : `PAYÉ` pour
+500 et 900, `REFUSÉ` pour 1500 et 2000 ; dans l'espace lab, « Code reçu » = 200
+pour chaque transaction. Si le résultat reste « en attente », chercher
+`PVit webhook received` dans `storage/logs/laravel.log`. Les paiements de test
+apparaissent dans la liste admin avec la description « Test sandbox PVit ».
 
 ## Tâches planifiées (obligatoire)
 

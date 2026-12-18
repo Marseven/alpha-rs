@@ -46,6 +46,7 @@ Outre les variables Laravel standard (`APP_*`, `DB_*`, `MAIL_*`), configurer :
 | `PVIT_ACCOUNT_CODE` | Compte d'opération PVit (`ACC_…`) qui encaisse |
 | `PVIT_SECRET_PASSWORD` | Mot de passe de l'API Renew Secret (la clé `X-Secret` dure 1 h, renouvelée automatiquement) |
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
+| `PVIT_URL_CODE_PAYMENT` / `PVIT_URL_CODE_KYC` | Facultatifs : codes des API REST et KYC, pour `php artisan pvit:sandbox-payment` seulement (validation sandbox) |
 | `PVIT_CALLBACK_URL_CODE` | Code (12 car. max) de l'URL de webhook déclarée chez PVit |
 | `PVIT_SUCCESS_URL_CODE` / `PVIT_FAILURE_URL_CODE` | Facultatifs : codes des URL de retour, envoyés seulement s'ils sont renseignés |
 | `PVIT_LAB` | `true` tant que le compte de lab PVit est branché : seuls les administrateurs peuvent payer (défaut `false`) |

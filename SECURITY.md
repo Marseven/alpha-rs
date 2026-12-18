@@ -78,6 +78,11 @@ modèle de confiance est donc le suivant :
   peuvent lancer un paiement, car une transaction simulée « Succès » créditerait
   sinon un vrai devis sans encaissement. Les autres sont refusés avant tout
   appel à PVit, sans ligne de paiement créée.
+- `php artisan pvit:sandbox-payment` (validation sandbox PVit) refuse de tourner
+  sans `PVIT_LAB=true`, valide montant, numéro et opérateur, et crée un paiement
+  rattaché à aucun devis ni dossier ni client. Le numéro est masqué dans les
+  journaux (`074***111`) et le nom renvoyé par l'API KYC n'y figure jamais ; la
+  console affiche les deux.
 - `payments:reconcile` (cron, toutes les 5 min) revérifie les paiements en
   attente auprès de PVit. Il expire ceux que PVit ne confirme pas après 24 h ;
   si PVit est injoignable, il attend 7 jours. Un paiement expiré que PVit
