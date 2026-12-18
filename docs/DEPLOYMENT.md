@@ -136,7 +136,11 @@ passent par l'**API REST**. Le parcours client en production reste sur le lien.
 
 Prérequis dans le `.env` : `PVIT_LAB=true`, `PVIT_URL_CODE_PAYMENT` (API *rest*)
 et `PVIT_URL_CODE_KYC` (API *kyc*), puis `bash deploy.sh`. La commande refuse de
-tourner sans `PVIT_LAB=true`, donc elle ne peut jamais débiter en live.
+tourner sans `PVIT_LAB=true`. ⚠️ Ce drapeau est local : si le compte PVit passe
+en live alors qu'il vaut encore `true`, la commande débiterait réellement. D'où
+le plafond de 5 000 XAF, la confirmation demandée avant chaque débit (une
+exécution non interactive refuse) et le retrait prévu de la commande une fois
+la checklist validée.
 
 ```
 cd ~/domains/reliefservices.net/public_html
@@ -152,12 +156,16 @@ doc ; le code de Moov est à demander à PVit.
 
 Chaque commande affiche le titulaire donné par l'API KYC, crée un paiement en
 attente rattaché à **aucun devis ni dossier** (rien de réel n'est crédité),
-lance le paiement REST, puis attend au plus 2 min (`--wait=`) le résultat :
+demande confirmation, lance le paiement REST, puis attend au plus 2 min
+(`--wait=`) le résultat :
 webhook PVit, ou API Statut interrogée toutes les 10 s. Attendu : `PAYÉ` pour
 500 et 900, `REFUSÉ` pour 1500 et 2000 ; dans l'espace lab, « Code reçu » = 200
 pour chaque transaction. Si le résultat reste « en attente », chercher
 `PVit webhook received` dans `storage/logs/laravel.log`. Les paiements de test
-apparaissent dans la liste admin avec la description « Test sandbox PVit ».
+apparaissent dans la liste admin avec la description « Test sandbox PVit » ;
+les 2 réussis (1 400 XAF) sont comptés dans le total encaissé de l'admin. Si
+PVit ne répond pas au paiement REST (délai dépassé), le paiement reste en
+attente et la commande attend son résultat : ne pas relancer avant.
 
 ## Tâches planifiées (obligatoire)
 
