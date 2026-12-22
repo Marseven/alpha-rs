@@ -45,8 +45,15 @@ return [
     // Every value comes from the merchant dashboard (Accounts, APIs, Urls).
     'pvit' => [
         'base_url' => env('PVIT_BASE_URL', 'https://api.mypvit.pro'),
-        // Operation account (ACC_…) that receives the payments.
+        // Operation accounts (ACC_…) that receive the payments. In production
+        // PVit ties an account to one operator, hence one per operator (keys:
+        // App\Enums\MobileOperator). The lab has a single test account, used
+        // for every operator while PVIT_LAB=true.
         'account_code' => env('PVIT_ACCOUNT_CODE'),
+        'accounts' => [
+            'AIRTEL_MONEY' => env('PVIT_ACCOUNT_CODE_AIRTEL'),
+            'MOOV_MONEY' => env('PVIT_ACCOUNT_CODE_MOOV'),
+        ],
         // Password of the Renew Secret API; the X-Secret key it issues lives 1 h.
         'secret_password' => env('PVIT_SECRET_PASSWORD'),
         // Per-API URL codes.

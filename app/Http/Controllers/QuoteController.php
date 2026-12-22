@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StartPaymentRequest;
 use App\Services\Payments\PaymentGateway;
 use App\Models\Country;
 use Illuminate\Http\Request;
@@ -239,18 +240,17 @@ class QuoteController extends Controller
         return redirect('/quote/payment/' . $quote->id);
     }
 
-    public function pay(Quote $quote, PaymentGateway $gateway)
+    /** StartPaymentRequest checks the "pay" policy. */
+    public function pay(StartPaymentRequest $request, Quote $quote, PaymentGateway $gateway)
     {
-        $this->authorize('pay', $quote);
-
-        $result = $gateway->initiate('quote', $quote);
+        $result = $gateway->initiate('quote', $quote, $request->operator());
 
         return $result->ok
             ? redirect()->away($result->link)
             : back()->with('error', "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.");
     }
 
-    public function payment(Quote $quote)
+    public function payment(Quote $quote, PaymentGateway $gateway)
     {
         $this->authorize('view', $quote);
 
@@ -264,6 +264,7 @@ class QuoteController extends Controller
                 // gateway and the webhook use), never the service price — the two
                 // differ for a quote (flat fee) and used to show 1 000 / bill 50 000.
                 'amount' => \App\Services\PaymentAmountResolver::for('quote', $quote),
+                'operators' => $gateway->operators(),
                 'title' => 'Paiement'
             ]
         );

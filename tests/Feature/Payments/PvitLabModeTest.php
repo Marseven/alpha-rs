@@ -45,7 +45,7 @@ class PvitLabModeTest extends TestCase
 
         $this->actingAs($owner)
             ->from('/quote/payment/' . $quote->id)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('/quote/payment/' . $quote->id)
             ->assertSessionHas('error', self::UNAVAILABLE);
 
@@ -59,7 +59,7 @@ class PvitLabModeTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/folder/pay/' . $this->makeFolder($owner)->id)
+            ->post('/folder/pay/' . $this->makeFolder($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error', self::UNAVAILABLE);
 
         Http::assertNothingSent();
@@ -72,7 +72,7 @@ class PvitLabModeTest extends TestCase
         $admin = $this->makeAdmin();
 
         $this->actingAs($admin)
-            ->post('/quote/pay/' . $this->makeQuote($admin)->id)
+            ->post('/quote/pay/' . $this->makeQuote($admin)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/link'));
@@ -85,7 +85,7 @@ class PvitLabModeTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         $this->assertSame(1, Payment::count());

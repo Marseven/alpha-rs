@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
+use App\Enums\MobileOperator;
 use App\Services\Payments\PaymentProviderInterface;
 use App\Services\Payments\PaymentVerificationResult;
 
@@ -19,7 +20,7 @@ class FakePaymentProvider implements PaymentProviderInterface
         $this->result = PaymentVerificationResult::failed('not_set');
     }
 
-    public function verify(string $reference): PaymentVerificationResult
+    public function verify(string $reference, ?MobileOperator $operator = null): PaymentVerificationResult
     {
         $this->calls++;
 

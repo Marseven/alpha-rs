@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Payments;
 
 use App\DTOs\PaymentInitiation;
+use App\Enums\MobileOperator;
 use App\Exceptions\PvitException;
 use App\Models\Folder;
 use App\Models\Quote;
 use App\Repositories\PaymentRepository;
 use App\Services\PaymentAmountResolver;
+use App\Services\Payments\Pvit\PvitAccounts;
 use App\Services\Payments\Pvit\PvitClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -32,11 +34,17 @@ final class PvitGateway implements PaymentGateway
 
     public function __construct(
         private readonly PvitClient $client,
+        private readonly PvitAccounts $accounts,
         private readonly PaymentRepository $payments,
     ) {
     }
 
-    public function initiate(string $type, Folder|Quote $entity): PaymentInitiation
+    public function operators(): array
+    {
+        return $this->accounts->operators();
+    }
+
+    public function initiate(string $type, Folder|Quote $entity, MobileOperator $operator): PaymentInitiation
     {
         $trace = (string) Str::uuid();
         $amount = PaymentAmountResolver::for($type, $entity);
@@ -60,15 +68,15 @@ final class PvitGateway implements PaymentGateway
         }
 
         try {
-            return $this->start($type, $entity, $amount, $trace);
+            return $this->start($type, $entity, $amount, $operator, $trace);
         } finally {
             $lock->release();
         }
     }
 
-    private function start(string $type, Folder|Quote $entity, float $amount, string $trace): PaymentInitiation
+    private function start(string $type, Folder|Quote $entity, float $amount, MobileOperator $operator, string $trace): PaymentInitiation
     {
-        $pending = $this->payments->latestPendingFor($type, (int) $entity->id, $amount);
+        $pending = $this->payments->latestPendingFor($type, (int) $entity->id, $amount, $operator);
         $cachedLink = $pending ? Cache::get($this->linkKey($pending->reference)) : null;
         if (is_string($cachedLink)) {
             Log::info('PVit charge: reusing the pending checkout link', ['trace' => $trace, 'reference' => $pending->reference]);
@@ -83,15 +91,16 @@ final class PvitGateway implements PaymentGateway
             'entity_id' => $entity->id,
             'reference' => $reference,
             'amount' => $amount,
+            'operator' => $operator->value,
         ]);
 
         try {
-            $link = $this->client->createPaymentLink($reference, (int) round($amount), $type === 'folder' ? 'DOSSIER' : 'DEVIS');
+            $link = $this->client->createPaymentLink($reference, (int) round($amount), $type === 'folder' ? 'DOSSIER' : 'DEVIS', $operator);
         } catch (PvitException $e) {
             return $this->refused($e, $reference, $trace);
         }
 
-        $this->payments->createPending($type, $entity, $reference, $amount);
+        $this->payments->createPending($type, $entity, $reference, $amount, $operator);
 
         // Without a checkout page PVit already processed the transaction (lab
         // mode): the return page confirms it through the status API. Cached

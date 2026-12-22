@@ -99,7 +99,7 @@
                 <div class="grid gap-6 border-t border-line bg-canvas p-6 sm:grid-cols-4">
                     <div>
                         <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Opérateur</div>
-                        <div class="mt-1 text-base font-semibold text-ink">{{ $payment->operator ?? '—' }}</div>
+                        <div class="mt-1 text-base font-semibold text-ink">{{ $payment->operatorLabel() ?? '—' }}</div>
                     </div>
                     <div>
                         <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">N° transaction</div>

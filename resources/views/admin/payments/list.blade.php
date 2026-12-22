@@ -68,7 +68,7 @@
                                 <td class="px-6 py-3.5 text-ink-muted">{{ $payment->refill->number_card ?? 'ACHAT' }}</td>
                                 <td class="px-6 py-3.5 font-medium text-ink">{{ number_format((float) $payment->amount, 0, ',', ' ') }} XAF</td>
                                 <td class="px-6 py-3.5 font-mono text-[13px] text-ink-muted">{{ $payment->transaction_id }}</td>
-                                <td class="px-6 py-3.5 text-ink-muted">{{ $payment->operator }}</td>
+                                <td class="px-6 py-3.5 text-ink-muted">{{ $payment->operatorLabel() }}</td>
                                 <td class="px-6 py-3.5">
                                     <x-ui.badge :status="$toneKey" :label="$status['message']" />
                                 </td>

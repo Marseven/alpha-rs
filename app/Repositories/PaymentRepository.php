@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\MobileOperator;
 use App\Enums\PaymentStatus;
 use App\Models\Folder;
 use App\Models\Payment;
@@ -29,19 +30,23 @@ final class PaymentRepository
             ->first();
     }
 
-    /** The PENDING payment already opened for this entity at this amount, if any. */
-    public function latestPendingFor(string $type, int $entityId, float $amount): ?Payment
+    /**
+     * The PENDING payment already opened for this entity at this amount with
+     * this operator, if any: a link credits the account of one operator only.
+     */
+    public function latestPendingFor(string $type, int $entityId, float $amount, MobileOperator $operator): ?Payment
     {
         return Payment::query()
             ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
             ->where('status', PaymentStatus::Pending->value)
             ->where('amount', $amount)
+            ->where('operator', $operator->value)
             ->latest('id')
             ->first();
     }
 
     /** Store the PENDING payment of a charge (server-side amount, owner as customer). */
-    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount): Payment
+    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount, MobileOperator $operator): Payment
     {
         $payment = new Payment();
         if ($type === 'folder') {
@@ -54,6 +59,7 @@ final class PaymentRepository
         $payment->customer_id = $entity->user_id;
         $payment->reference = $reference;
         $payment->amount = $amount;
+        $payment->operator = $operator->value;
         $payment->status = PaymentStatus::Pending->value;
         $payment->time_out = 30;
         $payment->save();
@@ -65,13 +71,14 @@ final class PaymentRepository
      * PENDING payment of a PVit lab test (pvit:sandbox-payment): tied to no
      * folder or quote and to no client, so no real record can end up paid.
      */
-    public function createSandboxPending(string $reference, int $amount): Payment
+    public function createSandboxPending(string $reference, int $amount, MobileOperator $operator): Payment
     {
         $payment = new Payment();
         $payment->customer_id = '0';
         $payment->description = 'Test sandbox PVit (pvit:sandbox-payment)';
         $payment->reference = $reference;
         $payment->amount = $amount;
+        $payment->operator = $operator->value;
         $payment->status = PaymentStatus::Pending->value;
         $payment->time_out = 30;
         $payment->save();

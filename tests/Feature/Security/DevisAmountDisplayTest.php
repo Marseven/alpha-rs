@@ -5,6 +5,7 @@ namespace Tests\Feature\Security;
 use App\Models\Service;
 use App\Services\PaymentAmountResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Payments\ConfiguresPvit;
 use Tests\TestCase;
 
 /**
@@ -15,7 +16,13 @@ use Tests\TestCase;
  */
 class DevisAmountDisplayTest extends TestCase
 {
-    use RefreshDatabase, CreatesDomainData;
+    use RefreshDatabase, CreatesDomainData, ConfiguresPvit;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configurePvit(); // the "Payer" button needs an operator account
+    }
 
     private function servicePriced(string $label, string $price): Service
     {

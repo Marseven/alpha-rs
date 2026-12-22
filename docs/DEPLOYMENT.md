@@ -83,7 +83,9 @@ DB_PASSWORD=...
 SESSION_DRIVER=database
 
 # Paiement PVit (cf. SECURITY.md et docs/modules/pvit.md)
-PVIT_ACCOUNT_CODE=ACC_... ; PVIT_SECRET_PASSWORD=...
+PVIT_ACCOUNT_CODE_AIRTEL=ACC_... ; PVIT_ACCOUNT_CODE_MOOV=ACC_...   # live : un compte par opérateur
+PVIT_ACCOUNT_CODE=ACC_...    # compte TEST, utilisé seulement avec PVIT_LAB=true
+PVIT_SECRET_PASSWORD=...
 PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
 PVIT_URL_CODE_PAYMENT=... ; PVIT_URL_CODE_KYC=...   # facultatifs : commande de test sandbox seulement
 PVIT_CALLBACK_URL_CODE=...   # 12 caractères max : le CODE de l'URL, pas l'URL
@@ -101,8 +103,13 @@ QUOTE_PAYMENT_AMOUNT=50000
 
 ## Mise en service PVit (une fois, dans l'espace marchand mypvit.pro)
 
-1. **Comptes** : relever le code du compte d'opération (`ACC_…`) ; en sandbox,
-   le « Compte TEST ».
+1. **Comptes** : en production, PVit rattache un compte d'opération à **un seul
+   opérateur**. Créer un compte Airtel et un compte Moov, et mettre leurs codes
+   (`ACC_…`) dans `PVIT_ACCOUNT_CODE_AIRTEL` et `PVIT_ACCOUNT_CODE_MOOV`. Le
+   client choisit son opérateur sur la page du devis ; un opérateur sans compte
+   n'est pas proposé. En sandbox (`PVIT_LAB=true`), seul le « Compte TEST »
+   (`PVIT_ACCOUNT_CODE`) sert, pour les deux opérateurs : les codes live peuvent
+   donc être renseignés à l'avance.
 2. **APIs** : définir le mot de passe de l'API Renew Secret et relever les codes
    URL des API *renew-secret*, *link* et *status*, plus *rest* et *kyc* pour la
    validation en sandbox (ci-dessous).

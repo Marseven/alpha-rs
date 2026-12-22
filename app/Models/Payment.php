@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MobileOperator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,6 +19,12 @@ class Payment extends Model
         'amount', 'status', 'time_out', 'operator', 'transaction_id',
         'paid_at', 'expired_at',
     ];
+
+    /** "Airtel Money" for AIRTEL_MONEY; an older or unknown value as stored. */
+    public function operatorLabel(): ?string
+    {
+        return MobileOperator::tryFrom((string) $this->operator)?->label() ?? $this->operator;
+    }
 
     public function user()
     {

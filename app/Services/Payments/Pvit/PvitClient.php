@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments\Pvit;
 
 use App\DTOs\PvitPaymentLink;
+use App\Enums\MobileOperator;
 use App\Exceptions\PvitException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
@@ -20,8 +21,9 @@ use Illuminate\Support\Str;
  * HTTP client for the PVit API v2 (docs.mypvit.pro).
  *
  * Every call is authenticated by an X-Secret key that PVit issues for one hour
- * through the Renew Secret API. The key is cached encrypted, renewed five
- * minutes before it expires, and renewed once more if PVit answers 401.
+ * through the Renew Secret API, one key per operation account (PvitAccounts).
+ * The key is cached encrypted, renewed five minutes before it expires, and
+ * renewed once more if PVit answers 401.
  * Neither the key nor the rotation password is ever logged or put in a URL.
  */
 final class PvitClient
@@ -31,7 +33,8 @@ final class PvitClient
 
     private const CONNECT_TIMEOUT = 10;
 
-    private const SECRET_CACHE_KEY = 'pvit:secret';
+    /** Followed by a hash of the account code: each account has its own key. */
+    private const SECRET_CACHE_PREFIX = 'pvit:secret:';
 
     /** Renew the key this many seconds before PVit expires it. */
     private const SECRET_SAFETY_MARGIN = 300;
@@ -39,19 +42,24 @@ final class PvitClient
     /** A key of PVit's checkout page, as the link API may answer in "url". */
     private const CHECKOUT_KEY_PATTERN = '/\A[A-Za-z0-9_-]{1,64}\z/';
 
+    public function __construct(private readonly PvitAccounts $accounts)
+    {
+    }
+
     /**
-     * Ask PVit for a hosted checkout page (service WEB: the client chooses
-     * Airtel Money or Moov Money on PVit's page).
+     * Ask PVit for a hosted checkout page (service WEB) that credits the
+     * account of the operator the client chose.
      *
      * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product): PvitPaymentLink
+    public function createPaymentLink(string $reference, int $amount, string $product, MobileOperator $operator): PvitPaymentLink
     {
         $this->assertConfigured([
-            'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
+            'base_url', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
         ]);
+        $account = $this->accounts->codeFor($operator);
 
-        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+        $response = $this->authorized($account, fn (string $secret) => $this->http($secret)
             ->withHeaders(['X-Callback-MediaType' => 'application/json'])
             ->post('/' . $this->config('url_code_link') . '/link', [
                 'amount' => $amount,
@@ -59,7 +67,7 @@ final class PvitClient
                 'service' => 'WEB',
                 'product' => $product,
                 'transaction_type' => 'PAYMENT',
-                'merchant_operation_account_code' => $this->config('account_code'),
+                'merchant_operation_account_code' => $account,
                 'callback_url_code' => $this->config('callback_url_code'),
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
@@ -88,13 +96,14 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function initiateRestPayment(string $reference, int $amount, string $msisdn, string $operator): array
+    public function initiateRestPayment(string $reference, int $amount, string $msisdn, MobileOperator $operator): array
     {
         $this->assertConfigured([
-            'base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_payment', 'callback_url_code',
+            'base_url', 'secret_password', 'url_code_secret', 'url_code_payment', 'callback_url_code',
         ]);
+        $account = $this->accounts->codeFor($operator);
 
-        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+        $response = $this->authorized($account, fn (string $secret) => $this->http($secret)
             ->withHeaders(['X-Callback-MediaType' => 'application/json'])
             ->post('/v2/' . $this->config('url_code_payment') . '/rest', [
                 'agent' => 'RELIEFSERVICES',
@@ -104,12 +113,12 @@ final class PvitClient
                 'service' => 'RESTFUL',
                 'callback_url_code' => $this->config('callback_url_code'),
                 'customer_account_number' => $msisdn,
-                'merchant_operation_account_code' => $this->config('account_code'),
+                'merchant_operation_account_code' => $account,
                 'transaction_type' => 'PAYMENT',
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
                 'free_info' => 'SANDBOX TEST', // PVit caps free_info at 15 characters
-                'operator_code' => $operator,
+                'operator_code' => $operator->value,
             ]));
 
         $answer = $response->json();
@@ -129,14 +138,15 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function customerKyc(string $msisdn, string $operator): string
+    public function customerKyc(string $msisdn, MobileOperator $operator): string
     {
-        $this->assertConfigured(['base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_kyc']);
+        $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_kyc']);
+        $account = $this->accounts->codeFor($operator);
 
-        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+        $response = $this->authorized($account, fn (string $secret) => $this->http($secret)
             ->get('/v2/' . $this->config('url_code_kyc') . '/kyc', [
                 'customerAccountNumber' => $msisdn,
-                'operatorCode' => $operator,
+                'operatorCode' => $operator->value,
             ]));
 
         $name = $response->json('data.firstname');
@@ -152,20 +162,22 @@ final class PvitClient
     }
 
     /**
-     * Server-to-server status of a transaction, by our merchant reference.
+     * Server-to-server status of a transaction, by our merchant reference, on
+     * the account that was charged (null: payment older than the operator choice).
      *
      * @return array<string, mixed> PVit body: status (PENDING|SUCCESS|FAILED|AMBIGUOUS), amount, operator…
      *
      * @throws PvitException
      */
-    public function transactionStatus(string $reference): array
+    public function transactionStatus(string $reference, ?MobileOperator $operator): array
     {
-        $this->assertConfigured(['base_url', 'account_code', 'secret_password', 'url_code_secret', 'url_code_status']);
+        $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_status']);
+        $account = $this->accounts->codeFor($operator);
 
-        $response = $this->authorized(fn (string $secret) => $this->http($secret)
+        $response = $this->authorized($account, fn (string $secret) => $this->http($secret)
             ->get('/' . $this->config('url_code_status') . '/status', [
                 'transactionId' => $reference,
-                'accountOperationCode' => $this->config('account_code'),
+                'accountOperationCode' => $account,
                 'transactionOperation' => 'PAYMENT',
             ]));
 
@@ -248,39 +260,40 @@ final class PvitClient
     }
 
     /**
-     * Run a call with a valid key; if PVit says it expired (401), renew it once
-     * and replay the call.
+     * Run a call with a valid key of the account; if PVit says it expired (401),
+     * renew it once and replay the call.
      *
      * @param  callable(string): Response  $call
      */
-    private function authorized(callable $call): Response
+    private function authorized(string $account, callable $call): Response
     {
-        $response = $this->send(fn () => $call($this->secret()));
+        $response = $this->send(fn () => $call($this->secret($account)));
 
         if ($response->status() === 401) {
-            Cache::forget(self::SECRET_CACHE_KEY);
-            $response = $this->send(fn () => $call($this->secret()));
+            Cache::forget($this->secretCacheKey($account));
+            $response = $this->send(fn () => $call($this->secret($account)));
         }
 
         return $response;
     }
 
     /** @throws PvitException */
-    private function secret(): string
+    private function secret(string $account): string
     {
-        $cached = Cache::get(self::SECRET_CACHE_KEY);
+        $cacheKey = $this->secretCacheKey($account);
+        $cached = Cache::get($cacheKey);
         if (is_string($cached)) {
             try {
                 return Crypt::decryptString($cached);
             } catch (DecryptException) {
-                Cache::forget(self::SECRET_CACHE_KEY); // APP_KEY rotated: renew below
+                Cache::forget($cacheKey); // APP_KEY rotated: renew below
             }
         }
 
         // Form body, not query string: the password must not end up in URLs or proxy logs.
         $response = $this->send(fn () => $this->http()->asForm()
             ->post('/v2/' . $this->config('url_code_secret') . '/renew-secret', [
-                'operationAccountCode' => $this->config('account_code'),
+                'operationAccountCode' => $account,
                 'password' => $this->config('secret_password'),
             ]));
 
@@ -290,9 +303,14 @@ final class PvitClient
         }
 
         $ttl = max(60, (int) $response->json('expires_in', 3600) - self::SECRET_SAFETY_MARGIN);
-        Cache::put(self::SECRET_CACHE_KEY, Crypt::encryptString($secret), $ttl);
+        Cache::put($cacheKey, Crypt::encryptString($secret), $ttl);
 
         return $secret;
+    }
+
+    private function secretCacheKey(string $account): string
+    {
+        return self::SECRET_CACHE_PREFIX . hash('sha256', $account);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
+use App\Enums\MobileOperator;
 use App\Enums\PaymentStatus;
 use App\Enums\SettlementOutcome;
 use App\Events\PaymentSettled;
@@ -54,7 +55,7 @@ final class PaymentSettlementService
             return $outcome;
         }
 
-        $result = $this->provider->verify($reference);
+        $result = $this->provider->verify($reference, MobileOperator::tryFrom((string) $payment->operator));
 
         return match (true) {
             $result->successful => $this->settleAsPaid($payment, $result, $providerTransactionId),
@@ -89,7 +90,7 @@ final class PaymentSettlementService
 
         $settled = $this->transition($payment, PaymentStatus::Paid, function (Payment $locked) use ($result, $providerTransactionId) {
             $locked->transaction_id = $providerTransactionId;
-            $locked->operator = $result->operator;
+            $locked->operator = $result->operator ?? $locked->operator;
             $locked->paid_at = now()->toDateTimeString();
         });
 

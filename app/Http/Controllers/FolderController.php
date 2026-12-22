@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StartPaymentRequest;
 use App\Services\Payments\PaymentGateway;
 use App\Mail\StatusMessage;
 use Illuminate\Http\Request;
@@ -120,11 +121,10 @@ class FolderController extends Controller
         }
     }
 
-    public function pay(Folder $folder, PaymentGateway $gateway)
+    /** StartPaymentRequest checks the "pay" policy. */
+    public function pay(StartPaymentRequest $request, Folder $folder, PaymentGateway $gateway)
     {
-        $this->authorize('pay', $folder);
-
-        $result = $gateway->initiate('folder', $folder);
+        $result = $gateway->initiate('folder', $folder, $request->operator());
 
         return $result->ok
             ? redirect()->away($result->link)

@@ -43,7 +43,8 @@ Outre les variables Laravel standard (`APP_*`, `DB_*`, `MAIL_*`), configurer :
 | Variable | Rôle |
 |---|---|
 | `PVIT_BASE_URL` | API PVit (défaut `https://api.mypvit.pro`) |
-| `PVIT_ACCOUNT_CODE` | Compte d'opération PVit (`ACC_…`) qui encaisse |
+| `PVIT_ACCOUNT_CODE_AIRTEL` / `PVIT_ACCOUNT_CODE_MOOV` | Comptes d'opération PVit (`ACC_…`) qui encaissent en live, un par opérateur ; un opérateur sans compte n'est pas proposé |
+| `PVIT_ACCOUNT_CODE` | Compte TEST, utilisé pour les deux opérateurs tant que `PVIT_LAB=true` |
 | `PVIT_SECRET_PASSWORD` | Mot de passe de l'API Renew Secret (la clé `X-Secret` dure 1 h, renouvelée automatiquement) |
 | `PVIT_URL_CODE_SECRET` / `PVIT_URL_CODE_LINK` / `PVIT_URL_CODE_STATUS` | Codes URL des API PVit |
 | `PVIT_URL_CODE_PAYMENT` / `PVIT_URL_CODE_KYC` | Facultatifs : codes des API REST et KYC, pour `php artisan pvit:sandbox-payment` seulement (validation sandbox) |
