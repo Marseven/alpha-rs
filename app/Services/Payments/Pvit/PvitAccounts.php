@@ -12,7 +12,9 @@ use App\Exceptions\PvitException;
  * account to one operator; the lab has a single test account for all of them.
  *
  * There is no fallback from one account to another: an operator without its own
- * account is not offered, rather than credited to the wrong one.
+ * account is not offered, rather than credited to the wrong one. Likewise a
+ * payment without operator was started on the lab account: once live nothing
+ * may confirm it, or a simulated success would credit a real quote.
  */
 final class PvitAccounts
 {
@@ -40,11 +42,16 @@ final class PvitAccounts
         ));
     }
 
+    /** @throws PvitException for a payment without operator, once live */
     private function keyFor(?MobileOperator $operator): string
     {
-        return $operator === null || config('services.pvit.lab')
-            ? self::LAB_KEY
-            : 'accounts.' . $operator->value;
+        if (config('services.pvit.lab')) {
+            return self::LAB_KEY;
+        }
+
+        return $operator !== null
+            ? 'accounts.' . $operator->value
+            : throw PvitException::configuration(['account of a payment without operator']);
     }
 
     private function read(string $key): string

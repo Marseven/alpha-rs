@@ -129,7 +129,9 @@ QUOTE_PAYMENT_AMOUNT=50000
 5. Pendant les tests en lab, `PVIT_LAB=true` : seuls les administrateurs peuvent
    lancer un paiement (une transaction simulée « Succès » créditerait sinon un
    vrai devis sans encaissement). Le repasser à `false`, ou le retirer, en même
-   temps que les identifiants live, puis relancer `deploy.sh`.
+   temps que les identifiants live, puis relancer `deploy.sh`. ⚠️ Ne pas
+   revenir en lab tant que des paiements live sont en attente : ils seraient
+   cherchés sur le compte TEST, puis expirés alors que le client a été débité.
 6. Renseigner le `.env`, relancer `deploy.sh` (il vérifie que les clés PVit sont
    chargées), puis passer la validation sandbox ci-dessous.
 

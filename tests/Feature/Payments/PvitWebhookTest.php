@@ -45,6 +45,8 @@ class PvitWebhookTest extends TestCase
             'customer_id' => $owner->id,
             'amount' => $amount,
         ]);
+        $payment->operator = 'AIRTEL_MONEY';
+        $payment->save();
 
         return [$quote, $payment];
     }
@@ -133,7 +135,7 @@ class PvitWebhookTest extends TestCase
         Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'https://api.pvit.test/STATUSCODE/status?')
             && $r->method() === 'GET'
             && $r['transactionId'] === 'RSINQUIRY'
-            && $r['accountOperationCode'] === 'ACC_TEST'
+            && $r['accountOperationCode'] === 'ACC_AIRTEL'
             && $r['transactionOperation'] === 'PAYMENT'
             && $r->header('X-Secret') === [$this->pvitSecret]);
     }

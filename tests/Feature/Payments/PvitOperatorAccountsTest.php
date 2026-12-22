@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Payments;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\PvitException;
 use App\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Security\CreatesDomainData;
@@ -189,6 +192,60 @@ class PvitOperatorAccountsTest extends TestCase
             ->assertOk()
             ->assertSee('momentanément indisponible')
             ->assertDontSee('quote/pay/' . $quote->id);
+    }
+
+    /**
+     * Security review: a payment without operator was started on the lab
+     * account. Once live, confirming it there would credit a real quote with a
+     * simulated success.
+     */
+    public function test_a_payment_without_operator_is_never_confirmed_once_live(): void
+    {
+        $owner = $this->makeUser();
+        $quote = $this->makeQuote($owner);
+        $payment = $this->makePayment(['reference' => 'RSOLDLAB', 'quote_id' => $quote->id, 'customer_id' => $owner->id, 'amount' => '50000']);
+        $payment->created_at = now()->subMinutes(10); // past the webhook's grace period
+        $payment->save();
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+        $this->postJson('/notify/pvit/webhook-token-test', [
+            'transactionId' => 'PAY1', 'merchantReferenceId' => 'RSOLDLAB', 'status' => 'SUCCESS', 'code' => 200,
+        ])->assertOk();
+
+        Http::assertNothingSent();
+        $this->assertSame(PaymentStatus::Pending->value, (int) $payment->refresh()->status);
+        $this->assertSame(0, (int) $quote->refresh()->status);
+    }
+
+    /** Security review: the chosen operator tells which account holds the money. */
+    public function test_another_operator_answered_by_pvit_does_not_replace_the_chosen_one(): void
+    {
+        $owner = $this->makeUser();
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'MOOV_MONEY']);
+        $payment = Payment::sole();
+        Http::fake(['api.pvit.test/STATUSCODE/status*' => $this->statusResponse('SUCCESS', 50000, $payment->reference)]); // AIRTEL_MONEY
+        $warnings = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$warnings) {
+            $warnings[] = $e->message;
+        });
+
+        $this->postJson('/notify/pvit/webhook-token-test', [
+            'transactionId' => 'PAY1', 'merchantReferenceId' => $payment->reference, 'status' => 'SUCCESS', 'code' => 200,
+        ])->assertOk();
+
+        $payment->refresh();
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->status);
+        $this->assertSame('MOOV_MONEY', $payment->operator);
+        $this->assertContains('Payment settled by another operator than the chosen one', $warnings);
+    }
+
+    /** Security review: PVit error bodies may echo our account code. */
+    public function test_an_account_code_in_a_pvit_error_is_masked(): void
+    {
+        $message = PvitException::gateway('link', 422, '{"message":"Account ACC_6a1B2c is not active"}')->getMessage();
+
+        $this->assertStringNotContainsString('6a1B2c', $message);
+        $this->assertStringContainsString('is not active', $message);
     }
 
     /** The lab has a single test account; the live ones must not be touched by a test. */

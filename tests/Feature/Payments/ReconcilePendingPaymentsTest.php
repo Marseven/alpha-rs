@@ -31,7 +31,7 @@ class ReconcilePendingPaymentsTest extends TestCase
     private function pendingPayment(string $reference, int $minutesAgo, ?int $quoteId = null): Payment
     {
         $payment = $this->makePayment(['reference' => $reference, 'quote_id' => $quoteId, 'amount' => '50000']);
-        Payment::whereKey($payment->id)->update(['created_at' => now()->subMinutes($minutesAgo)]);
+        Payment::whereKey($payment->id)->update(['created_at' => now()->subMinutes($minutesAgo), 'operator' => 'AIRTEL_MONEY']);
 
         return $payment;
     }

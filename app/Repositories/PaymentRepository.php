@@ -113,13 +113,17 @@ final class PaymentRepository
         return Payment::whereKey($payment->getKey())->lockForUpdate()->first();
     }
 
-    /** The folder or quote a payment pays for. */
-    public function entityOf(Payment $payment): Folder|Quote|null
+    /**
+     * The folder or quote a payment pays for, under a write lock: two payments
+     * of the same record (one per operator) may be confirmed at the same time.
+     * Call inside a transaction.
+     */
+    public function lockEntityOf(Payment $payment): Folder|Quote|null
     {
         if ($payment->folder_id) {
-            return Folder::find($payment->folder_id);
+            return Folder::whereKey($payment->folder_id)->lockForUpdate()->first();
         }
 
-        return $payment->quote_id ? Quote::find($payment->quote_id) : null;
+        return $payment->quote_id ? Quote::whereKey($payment->quote_id)->lockForUpdate()->first() : null;
     }
 }

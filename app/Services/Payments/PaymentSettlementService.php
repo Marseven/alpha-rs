@@ -90,7 +90,7 @@ final class PaymentSettlementService
 
         $settled = $this->transition($payment, PaymentStatus::Paid, function (Payment $locked) use ($result, $providerTransactionId) {
             $locked->transaction_id = $providerTransactionId;
-            $locked->operator = $result->operator ?? $locked->operator;
+            $locked->operator = $this->operatorOf($locked, $result);
             $locked->paid_at = now()->toDateTimeString();
         });
 
@@ -102,6 +102,20 @@ final class PaymentSettlementService
         Log::info('Payment settled', ['reference' => $payment->reference]);
 
         return SettlementOutcome::Paid;
+    }
+
+    /** The chosen operator tells which account holds the money: PVit's answer never replaces it. */
+    private function operatorOf(Payment $payment, PaymentVerificationResult $result): ?string
+    {
+        if ($payment->operator !== null && $result->operator !== null && $payment->operator !== $result->operator) {
+            Log::warning('Payment settled by another operator than the chosen one', [
+                'reference' => $payment->reference,
+                'chosen' => $payment->operator,
+                'confirmed' => $result->operator,
+            ]);
+        }
+
+        return $payment->operator ?? $result->operator;
     }
 
     private function amountMatches(Payment $payment, PaymentVerificationResult $result): bool
@@ -211,7 +225,7 @@ final class PaymentSettlementService
      */
     private function markEntityPaid(Payment $payment): void
     {
-        $entity = $this->payments->entityOf($payment);
+        $entity = $this->payments->lockEntityOf($payment);
 
         if (! $entity) {
             Log::warning('Payment settled without a related folder or quote', ['reference' => $payment->reference]);
