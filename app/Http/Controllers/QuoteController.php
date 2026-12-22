@@ -10,6 +10,7 @@ use App\Models\Quote;
 use App\Models\Service;
 use App\Models\Town;
 use App\Models\User;
+use App\Services\QuoteDeletionService;
 use App\Services\QuoteNotifier;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -155,15 +156,15 @@ class QuoteController extends Controller
         }
     }
 
-    public function update(Request $request, Quote $quote)
+    public function update(Request $request, Quote $quote, QuoteDeletionService $deletion)
     {
         Controller::he_can('Quotes', 'updat');
 
         if ($request->has('delete')) {
-            if ($quote->delete()) {
-                return back()->with('success', 'Le devis a été supprimée.');
+            if ($deletion->delete($quote)) {
+                return back()->with('success', 'Le devis a été supprimé.');
             } else {
-                return back()->with('error', 'La devis n\'a pas été supprimée.');
+                return back()->with('error', 'Le devis n\'a pas été supprimé.');
             }
         } else {
             $quote->lastname = $request->lastname;
