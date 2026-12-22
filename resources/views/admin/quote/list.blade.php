@@ -221,7 +221,7 @@
                 </div>
                 <div class="px-6 py-6 text-sm text-ink-muted">
                     Êtes-vous sûr de vouloir supprimer ce devis&nbsp;?
-                    Ses documents seront aussi effacés. Cette action est définitive.
+                    Ses documents seront aussi effacés, sauf ceux repris dans un dossier. Cette action est définitive.
                 </div>
                 <div class="flex justify-end gap-3 border-t border-line px-6 py-4">
                     <x-ui.button variant="ghost" type="button" onclick="rsCloseModal('modal-delete-quote-{{ $quote->id }}')">Annuler</x-ui.button>

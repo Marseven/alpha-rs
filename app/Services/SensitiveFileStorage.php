@@ -23,7 +23,7 @@ class SensitiveFileStorage
     /** The only files delete() may erase: one file name, no sub-path. */
     private const PRIVATE_FILE = '~\Aprivate/[a-z]+/(?!\.)[^/\\\\]+\z~';
 
-    private const LEGACY_FILE = '~\A/?upload/quote/(?!\.)[^/\\\\]+\z~';
+    private const LEGACY_FILE = '~\A/upload/quote/(?!\.)[^/\\\\]+\z~';
 
     /**
      * Store an already-validated uploaded file under private/<category>.

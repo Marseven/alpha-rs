@@ -158,14 +158,13 @@ class QuoteController extends Controller
 
     public function update(Request $request, Quote $quote, QuoteDeletionService $deletion)
     {
-        Controller::he_can('Quotes', 'updat');
+        // Deleting is final and erases medical documents: editing is not enough.
+        Controller::he_can('Quotes', $request->has('delete') ? 'del' : 'updat');
 
         if ($request->has('delete')) {
-            if ($deletion->delete($quote)) {
-                return back()->with('success', 'Le devis a été supprimé.');
-            } else {
-                return back()->with('error', 'Le devis n\'a pas été supprimé.');
-            }
+            return $deletion->delete($quote)
+                ? back()->with('success', 'Le devis a été supprimé.')
+                : back()->with('error', 'Le devis a été supprimé, mais un de ses documents n\'a pas pu être effacé du serveur.');
         } else {
             $quote->lastname = $request->lastname;
 

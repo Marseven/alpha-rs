@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use App\Models\Quote;
+use App\Models\SecurityPermission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -105,6 +108,37 @@ class QuoteDocumentsDeletionTest extends TestCase
         Storage::disk('local')->assertExists('keep.txt');
     }
 
+    public function test_editing_quotes_does_not_allow_deleting_them(): void
+    {
+        $quote = $this->quoteWithDocuments('a');
+        $editor = $this->makeAdmin();
+        $this->grantOnQuotes((int) $editor->security_role_id, ['updat' => 'on', 'del' => null]);
+
+        $this->actingAs($editor)->post('/admin/quote/' . $quote->id, ['delete' => 'true'])->assertForbidden();
+
+        $this->assertDatabaseHas('quotes', ['id' => $quote->id]);
+        Storage::disk('local')->assertExists('private/quotes/a-passport.pdf');
+    }
+
+    public function test_a_document_that_cannot_be_erased_is_reported_and_does_not_stop_the_others(): void
+    {
+        Log::spy();
+        $quote = $this->quoteWithDocuments('a');
+        // Flysystem throws on a control character in a path.
+        $quote->join_piece_passport = "private/quotes/patient\x01name.pdf";
+        $quote->save();
+
+        $this->deleteAsAdmin($quote)->assertSessionHas('error');
+
+        $this->assertDatabaseMissing('quotes', ['id' => $quote->id]);
+        Storage::disk('local')->assertMissing(['private/quotes/a-rapport.pdf', 'private/quotes/a-exam.pdf', 'private/quotes/a-devis.pdf']);
+        Log::shouldHaveReceived('warning')->once()->withArgs(
+            fn (string $message, array $context) => $context['quote_id'] === $quote->id
+                && $context['column'] === 'join_piece_passport'
+                && ! str_contains(json_encode($context), 'name.pdf')
+        );
+    }
+
     public function test_the_confirmation_warns_that_documents_are_erased(): void
     {
         $this->quoteWithDocuments('a');
@@ -126,6 +160,20 @@ class QuoteDocumentsDeletionTest extends TestCase
         $quote->save();
 
         return $quote;
+    }
+
+    /** @param array<string, ?string> $flags */
+    private function grantOnQuotes(int $roleId, array $flags): void
+    {
+        $permission = new SecurityPermission();
+        $permission->name = 'Quotes';
+        $permission->description = 'Devis';
+        $permission->save();
+
+        DB::table('security_role_permission')->insert($flags + [
+            'security_role_id' => $roleId,
+            'security_permission_id' => $permission->id,
+        ]);
     }
 
     private function deleteAsAdmin(Quote $quote): TestResponse
