@@ -282,7 +282,7 @@ Route::prefix('admin')->namespace('Admin')->middleware('admin')->group(function 
 
     //quote
     Route::get('/list-quotes', [AdminController::class, 'listQuotes'])->name('admin-list-quotes');
-    Route::post('/quotes/{quotes}', [QuoteController::class, 'update']);
+    Route::post('/quote/{quote}', [QuoteController::class, 'update']);
     Route::post('/quotes-state/{quotes}', [QuoteController::class, 'updateState']);
 
     //country
