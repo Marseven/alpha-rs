@@ -52,7 +52,7 @@ class PvitGatewayTest extends TestCase
         $quote = $this->makeQuote($owner); // service price 50 000
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         $payment = Payment::where('quote_id', $quote->id)->sole();
@@ -68,7 +68,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
         $quote = $this->makeQuote($owner);
 
-        $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY']);
         $reference = Payment::where('quote_id', $quote->id)->value('reference');
 
         Http::assertSent(function (Request $request) use ($reference) {
@@ -79,7 +79,7 @@ class PvitGatewayTest extends TestCase
                 && $request['reference'] === $reference
                 && $request['service'] === 'WEB'
                 && $request['transaction_type'] === 'PAYMENT'
-                && $request['merchant_operation_account_code'] === 'ACC_TEST'
+                && $request['merchant_operation_account_code'] === 'ACC_AIRTEL'
                 && $request['callback_url_code'] === 'CALLBACK1'
                 && $request['success_redirection_url_code'] === 'SUCCESS1'
                 && $request['failed_redirection_url_code'] === 'FAILURE1'
@@ -93,15 +93,15 @@ class PvitGatewayTest extends TestCase
         $this->fakeHappyPath();
         $owner = $this->makeUser();
 
-        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
-        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY']);
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY']);
 
         $renewals = Http::recorded(fn (Request $r) => str_contains($r->url(), '/renew-secret'));
         $this->assertCount(1, $renewals, 'The 1-hour secret must be reused, not renewed per call.');
         [$request] = $renewals->first();
         $this->assertSame('https://api.pvit.test/v2/SECRETCODE/renew-secret', $request->url(), 'No password in the URL.');
         $this->assertTrue($request->isForm());
-        $this->assertSame('ACC_TEST', $request['operationAccountCode']);
+        $this->assertSame('ACC_AIRTEL', $request['operationAccountCode']);
         $this->assertSame('rotation-password', $request['password']);
     }
 
@@ -116,7 +116,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY2');
 
         $this->assertCount(2, Http::recorded(fn (Request $r) => str_contains($r->url(), '/renew-secret')));
@@ -133,7 +133,7 @@ class PvitGatewayTest extends TestCase
 
         $this->actingAs($owner)
             ->from('/quote/payment/' . $quote->id)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('/quote/payment/' . $quote->id)
             ->assertSessionHas('error');
 
@@ -149,7 +149,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         $this->assertSame(0, Payment::count());
@@ -167,7 +167,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/link')
@@ -191,7 +191,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY23102400001');
 
         $this->assertSame(1, Payment::count());
@@ -210,7 +210,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
         $quote = $this->makeQuote($owner);
 
-        $response = $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+        $response = $this->actingAs($owner)->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY']);
 
         $payment = Payment::where('quote_id', $quote->id)->sole();
         $response->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
@@ -225,11 +225,11 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
         $quote = $this->makeQuote($owner);
 
-        $this->actingAs($owner)->post('/quote/pay/' . $quote->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY']);
         $payment = Payment::where('quote_id', $quote->id)->sole();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
 
         $this->assertSame(1, Payment::where('quote_id', $quote->id)->count());
@@ -249,7 +249,7 @@ class PvitGatewayTest extends TestCase
         $quote = $this->makeQuote($owner);
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/Ab12_cd-34');
 
         $payment = Payment::where('quote_id', $quote->id)->sole();
@@ -263,7 +263,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.pvit.test/KEY42');
     }
 
@@ -274,7 +274,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         $this->assertSame(0, Payment::count());
@@ -304,7 +304,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         $this->assertSame(0, Payment::count());
@@ -332,7 +332,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         Http::assertNothingSent();
@@ -345,7 +345,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -358,8 +358,8 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
         $quote = $this->makeQuote($owner);
 
-        $this->actingAs($owner)->post('/quote/pay/' . $quote->id)->assertRedirect('https://checkout.mypvit.pro/PAY1');
-        $this->actingAs($owner)->post('/quote/pay/' . $quote->id)->assertRedirect('https://checkout.mypvit.pro/PAY1');
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])->assertRedirect('https://checkout.mypvit.pro/PAY1');
+        $this->actingAs($owner)->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         $this->assertSame(1, Payment::where('quote_id', $quote->id)->count());
         $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), '/link')));
@@ -374,7 +374,7 @@ class PvitGatewayTest extends TestCase
         $folder->save();
 
         $this->actingAs($owner)
-            ->post('/folder/pay/' . $folder->id)
+            ->post('/folder/pay/' . $folder->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('https://checkout.mypvit.pro/PAY1');
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/link') && $r['amount'] === 52500);
@@ -390,7 +390,7 @@ class PvitGatewayTest extends TestCase
         $owner = $this->makeUser();
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $this->makeQuote($owner, $service)->id)
+            ->post('/quote/pay/' . $this->makeQuote($owner, $service)->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         Http::assertNothingSent();
@@ -430,7 +430,7 @@ class PvitGatewayTest extends TestCase
         ]);
         $owner = $this->makeUser();
 
-        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY']);
 
         $this->assertNotEmpty($logged, 'The attempt must be traced.');
         $all = implode("\n", $logged);
@@ -456,7 +456,7 @@ class PvitGatewayTest extends TestCase
 
         $this->actingAs($owner)
             ->from('/quote/payment/' . $quote->id)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertRedirect('/quote/payment/' . $quote->id)
             ->assertSessionHas('error');
 
@@ -474,7 +474,7 @@ class PvitGatewayTest extends TestCase
         $this->assertTrue($inFlight->get());
 
         $this->actingAs($owner)
-            ->post('/quote/pay/' . $quote->id)
+            ->post('/quote/pay/' . $quote->id, ['operator' => 'AIRTEL_MONEY'])
             ->assertSessionHas('error');
 
         Http::assertNothingSent();
@@ -495,7 +495,7 @@ class PvitGatewayTest extends TestCase
         ]);
         $owner = $this->makeUser();
 
-        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id);
+        $this->actingAs($owner)->post('/quote/pay/' . $this->makeQuote($owner)->id, ['operator' => 'AIRTEL_MONEY']);
 
         $all = implode("\n", $logged);
         $this->assertStringContainsString('HTTP 422', $all);

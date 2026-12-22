@@ -11,7 +11,13 @@ use Tests\TestCase;
 /** Design refresh rule (docs/design/refresh.md): one red button per screen. */
 class PaymentPagesDesignTest extends TestCase
 {
-    use RefreshDatabase, CreatesDomainData;
+    use RefreshDatabase, CreatesDomainData, ConfiguresPvit;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configurePvit();
+    }
 
     private function redButtons(string $html): int
     {
@@ -27,6 +33,16 @@ class PaymentPagesDesignTest extends TestCase
 
         $this->assertSame(1, $this->redButtons($html));
         $this->assertStringContainsString('action="' . url('quote/pay/' . $quote->id) . '"', $html);
+    }
+
+    public function test_without_payment_the_top_bar_button_stays_red(): void
+    {
+        config(['services.pvit.accounts' => []]);
+        $owner = $this->makeUser();
+
+        $html = $this->actingAs($owner)->get('/quote/payment/' . $this->makeQuote($owner)->id)->assertOk()->getContent();
+
+        $this->assertSame(1, $this->redButtons($html));
     }
 
     public function test_settled_quote_keeps_the_top_bar_button_red(): void

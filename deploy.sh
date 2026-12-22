@@ -63,8 +63,9 @@ php artisan view:cache || true
 # ("PVit configuration missing"). On vérifie ici qu'elles sont bien chargées
 # (noms des clés seulement, jamais leurs valeurs). Les codes de redirection
 # succès/échec sont facultatifs : la page de retour interroge l'API Statut.
+# Comptes : PVIT_ACCOUNT_CODE en lab, PVIT_ACCOUNT_CODE_AIRTEL et _MOOV en live.
 line "Vérification — config de paiement PVit"
-php artisan tinker --execute='$m=array_filter(["base_url","account_code","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
+php artisan tinker --execute='$c=config("services.pvit.lab") ? ["account_code"] : ["accounts.AIRTEL_MONEY","accounts.MOOV_MONEY"]; $m=array_filter([...$c,"base_url","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
 
 line "Terminé"
 php artisan --version

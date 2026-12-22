@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\MobileOperator;
 use App\Enums\PaymentStatus;
 use App\Exceptions\PvitException;
 use App\Models\Payment;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * PVit go-live checklist, on the lab account only (PVIT_LAB=true): KYC, then
@@ -39,7 +41,7 @@ final class PvitSandboxPayment extends Command
     protected $signature = 'pvit:sandbox-payment
         {amount : Montant en XAF, 5 000 au plus (lab : moins de 1 000 réussit, plus de 1 000 échoue)}
         {msisdn : Numéro mobile money gabonais, 9 chiffres (ex. 074111111)}
-        {--operator=AIRTEL_MONEY : Code opérateur PVit}
+        {--operator=AIRTEL_MONEY : AIRTEL_MONEY ou MOOV_MONEY}
         {--wait=120 : Secondes d\'attente du résultat final (0 à 600)}';
 
     protected $description = 'PVit lab only: KYC then a REST test charge, to validate the PVit go-live checklist';
@@ -64,8 +66,8 @@ final class PvitSandboxPayment extends Command
         } catch (PvitException $e) {
             return $this->failed('KYC', $e, $masked);
         }
-        $this->info("KYC : titulaire « {$holder} » ({$operator}).");
-        Log::info('PVit sandbox: KYC answered', ['msisdn' => $masked, 'operator' => $operator]);
+        $this->info("KYC : titulaire « {$holder} » ({$operator->value}).");
+        Log::info('PVit sandbox: KYC answered', ['msisdn' => $masked, 'operator' => $operator->value]);
 
         // Non-interactive runs answer no: a script can never charge by itself.
         if (! $this->confirm(sprintf('Débiter %s XAF sur %s ?', number_format($amount, 0, ',', ' '), $masked))) {
@@ -74,7 +76,7 @@ final class PvitSandboxPayment extends Command
             return self::FAILURE;
         }
 
-        $payment = $payments->createSandboxPending('RS' . Str::upper(Str::random(14)), $amount);
+        $payment = $payments->createSandboxPending('RS' . Str::upper(Str::random(14)), $amount, $operator);
 
         try {
             $answer = $client->initiateRestPayment($payment->reference, $amount, $msisdn, $operator);
@@ -110,7 +112,7 @@ final class PvitSandboxPayment extends Command
         return self::SUCCESS;
     }
 
-    /** @return array{amount: int, msisdn: string, operator: string, wait: int}|null */
+    /** @return array{amount: int, msisdn: string, operator: MobileOperator, wait: int}|null */
     private function validatedInput(): ?array
     {
         $validator = Validator::make([
@@ -121,11 +123,11 @@ final class PvitSandboxPayment extends Command
         ], [
             'amount' => ['required', 'integer', 'min:1', 'max:' . self::MAX_AMOUNT],
             'msisdn' => ['required', 'regex:/\A0[67]\d{7}\z/'],
-            'operator' => ['required', 'regex:/\A[A-Z][A-Z_]{2,31}\z/'],
+            'operator' => ['required', 'string', Rule::enum(MobileOperator::class)],
             'wait' => ['required', 'integer', 'min:0', 'max:600'],
         ], [
             'msisdn.regex' => 'Le numéro doit être un mobile gabonais de 9 chiffres commençant par 06 ou 07.',
-            'operator.regex' => "L'opérateur doit être un code PVit, par exemple AIRTEL_MONEY.",
+            'operator' => "L'opérateur doit être AIRTEL_MONEY ou MOOV_MONEY.",
         ]);
 
         if ($validator->fails()) {
@@ -141,7 +143,7 @@ final class PvitSandboxPayment extends Command
         return [
             'amount' => (int) $data['amount'],
             'msisdn' => (string) $data['msisdn'],
-            'operator' => (string) $data['operator'],
+            'operator' => MobileOperator::from($data['operator']),
             'wait' => (int) $data['wait'],
         ];
     }

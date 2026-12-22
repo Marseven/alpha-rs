@@ -18,7 +18,9 @@ trait ConfiguresPvit
     {
         config([
             'services.pvit.base_url' => 'https://api.pvit.test',
-            'services.pvit.account_code' => 'ACC_TEST',
+            'services.pvit.account_code' => 'ACC_TEST', // lab account
+            'services.pvit.accounts.AIRTEL_MONEY' => 'ACC_AIRTEL',
+            'services.pvit.accounts.MOOV_MONEY' => 'ACC_MOOV',
             'services.pvit.secret_password' => 'rotation-password',
             'services.pvit.url_code_secret' => 'SECRETCODE',
             'services.pvit.url_code_link' => 'LINKCODE',

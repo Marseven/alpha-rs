@@ -49,10 +49,10 @@ final class PvitException extends RuntimeException
         return new self("PVit secret renewal refused (HTTP {$status})", 'authentication');
     }
 
-    /** Error bodies may echo the payer's number: long digit runs are masked. */
+    /** Error bodies may echo the payer's number or our account code: both are masked. */
     public static function gateway(string $operation, int $status, string $body): self
     {
-        $safeBody = (string) preg_replace('/\d{6,}/', '******', $body);
+        $safeBody = (string) preg_replace(['/ACC_\w+/i', '/\d{6,}/'], ['ACC_***', '******'], $body);
 
         return new self("PVit {$operation} rejected (HTTP {$status}): {$safeBody}", 'gateway', null, $status);
     }
