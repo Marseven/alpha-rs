@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -18,6 +19,11 @@ class SensitiveFileStorage
 
     /** Root folder (relative to the disk) for sensitive files. */
     public const ROOT = 'private';
+
+    /** The only files delete() may erase: one file name, no sub-path. */
+    private const PRIVATE_FILE = '~\Aprivate/[a-z]+/(?!\.)[^/\\\\]+\z~';
+
+    private const LEGACY_FILE = '~\A/upload/quote/(?!\.)[^/\\\\]+\z~';
 
     /**
      * Store an already-validated uploaded file under private/<category>.
@@ -58,12 +64,26 @@ class SensitiveFileStorage
         abort(404);
     }
 
-    /** Delete a stored document (used when a file is replaced). */
-    public static function delete(?string $path): void
+    /**
+     * Erase a stored document, private or legacy (public/upload/quote). Any
+     * other path, traversal included, is refused. Returns false when the file
+     * is refused or could not be erased, true when nothing is left of it.
+     */
+    public static function delete(?string $path): bool
     {
-        if (self::isPrivate($path) && Storage::disk(self::DISK)->exists($path)) {
-            Storage::disk(self::DISK)->delete($path);
+        if (preg_match(self::PRIVATE_FILE, (string) $path) === 1) {
+            $disk = Storage::disk(self::DISK);
+
+            return ! $disk->exists($path) || $disk->delete($path);
         }
+
+        if (preg_match(self::LEGACY_FILE, (string) $path) === 1) {
+            $legacy = public_path(ltrim($path, '/'));
+
+            return ! is_file($legacy) || File::delete($legacy);
+        }
+
+        return false;
     }
 
     /**

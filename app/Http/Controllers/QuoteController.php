@@ -10,6 +10,7 @@ use App\Models\Quote;
 use App\Models\Service;
 use App\Models\Town;
 use App\Models\User;
+use App\Services\QuoteDeletionService;
 use App\Services\QuoteNotifier;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -155,16 +156,15 @@ class QuoteController extends Controller
         }
     }
 
-    public function update(Request $request, Quote $quote)
+    public function update(Request $request, Quote $quote, QuoteDeletionService $deletion)
     {
-        Controller::he_can('Quotes', 'updat');
+        // Deleting is final and erases medical documents: editing is not enough.
+        Controller::he_can('Quotes', $request->has('delete') ? 'del' : 'updat');
 
         if ($request->has('delete')) {
-            if ($quote->delete()) {
-                return back()->with('success', 'Le devis a été supprimée.');
-            } else {
-                return back()->with('error', 'La devis n\'a pas été supprimée.');
-            }
+            return $deletion->delete($quote)
+                ? back()->with('success', 'Le devis a été supprimé.')
+                : back()->with('error', 'Le devis a été supprimé, mais un de ses documents n\'a pas pu être effacé du serveur.');
         } else {
             $quote->lastname = $request->lastname;
 
