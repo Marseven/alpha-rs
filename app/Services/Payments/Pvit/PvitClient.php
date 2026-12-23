@@ -15,7 +15,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 
 /**
  * HTTP client for the PVit API v2 (docs.mypvit.pro).
@@ -54,8 +53,13 @@ final class PvitClient
      *
      * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product, PaymentMethod $operator, ?string $payerPhone = null): PvitPaymentLink
-    {
+    public function createPaymentLink(
+        string $reference,
+        int $amount,
+        string $product,
+        PaymentMethod $operator,
+        #[\SensitiveParameter] ?string $payerPhone = null,
+    ): PvitPaymentLink {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
         ]);
@@ -82,7 +86,7 @@ final class PvitClient
             : null;
 
         if ($link === null) {
-            throw PvitException::gateway('link', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('link', $response->status(), $response->body());
         }
 
         return $link;
@@ -129,7 +133,7 @@ final class PvitClient
         if (! $response->successful() || ! in_array($status, ['PENDING', 'SUCCESS'], true)
             || ! $this->onlyHolds($answer, ['status_code', 'statusCode'], '200')
             || ! $this->onlyHolds($answer, ['merchant_reference_id', 'merchantReferenceId'], $reference)) {
-            throw PvitException::gateway('rest', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('rest', $response->status(), $response->body());
         }
 
         return $answer;
@@ -157,7 +161,7 @@ final class PvitClient
             // The holder's name lives in "data": never in an exception message.
             $safe = is_array($response->json()) ? (string) json_encode(Arr::except($response->json(), ['data'])) : '';
 
-            throw PvitException::gateway('kyc', $response->status(), Str::limit($safe, 300));
+            throw PvitException::gateway('kyc', $response->status(), $safe);
         }
 
         return trim($name);
@@ -184,7 +188,7 @@ final class PvitClient
             ]));
 
         if (! $response->successful() || ! is_array($response->json())) {
-            throw PvitException::gateway('status', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('status', $response->status(), $response->body());
         }
 
         return $response->json();

@@ -33,13 +33,34 @@ final class PvitAccounts
         return $code !== '' ? $code : throw PvitException::configuration([$key]);
     }
 
-    /** @return list<PaymentMethod> operators a client can pay with right now */
-    public function operators(): array
+    /**
+     * Methods a new payment can use right now. Never consulted to confirm a
+     * payment: closing a method must not lose the payments under way.
+     *
+     * @return list<PaymentMethod>
+     */
+    public function operators(bool $isAdmin = false): array
     {
         return array_values(array_filter(
             PaymentMethod::cases(),
-            fn (PaymentMethod $operator) => $this->read($this->keyFor($operator)) !== '',
+            fn (PaymentMethod $operator) => $this->read($this->keyFor($operator)) !== ''
+                && ($operator !== PaymentMethod::Card || $this->isCardOpenTo($isAdmin)),
         ));
+    }
+
+    /**
+     * PVIT_CARD_ACCESS: all, admin (first real payment) or anything else to
+     * close it. The card account is required even in lab, where the test
+     * account would otherwise offer a card nobody asked for.
+     */
+    private function isCardOpenTo(bool $isAdmin): bool
+    {
+        return $this->read('accounts.' . PaymentMethod::Card->value) !== ''
+            && match ($this->read('card_access')) {
+                'all' => true,
+                'admin' => $isAdmin,
+                default => false,
+            };
     }
 
     /** @throws PvitException for a payment without operator, once live */

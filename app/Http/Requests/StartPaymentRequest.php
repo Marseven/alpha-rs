@@ -25,7 +25,7 @@ final class StartPaymentRequest extends FormRequest
     {
         return [
             // Rule::in, not Rule::enum()->only(): an empty only() would allow every case.
-            'operator' => ['required', 'string', Rule::in(array_column($gateway->operators(), 'value'))],
+            'operator' => ['required', 'string', Rule::in(array_column($gateway->operators($this->user()), 'value'))],
         ];
     }
 

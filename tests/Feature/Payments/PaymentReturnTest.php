@@ -148,6 +148,7 @@ class PaymentReturnTest extends TestCase
     public function test_a_refused_payment_still_unconfirmed_is_shown_unsuccessful(): void
     {
         [$owner, , $payment] = $this->quoteWithPayment('RSDECLINED', PaymentStatus::Refused);
+        $payment->forceFill(['operator' => 'AIRTEL_MONEY'])->save();
 
         $this->actingAs($owner)
             ->get('/paiement/retour?reference=RSDECLINED')
@@ -162,6 +163,7 @@ class PaymentReturnTest extends TestCase
     public function test_a_refused_payment_that_pvit_confirms_is_shown_paid(): void
     {
         [$owner, $quote, $payment] = $this->quoteWithPayment('RSRETRIED', PaymentStatus::Refused);
+        $payment->forceFill(['operator' => 'AIRTEL_MONEY'])->save();
         $this->provider->result = PaymentVerificationResult::paid(50000, 'RSRETRIED');
 
         $this->actingAs($owner)

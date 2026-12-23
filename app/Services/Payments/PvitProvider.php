@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  *
  * PVit does not sign its webhooks, so this inquiry is what makes a payment
  * paid. Fails closed: anything other than a SUCCESS for our own reference is
- * "not confirmed", except a FAILED which is final (declined).
+ * "not confirmed", except a FAILED (declined).
  */
 final class PvitProvider implements PaymentProviderInterface
 {

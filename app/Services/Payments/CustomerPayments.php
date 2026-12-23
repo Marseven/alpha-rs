@@ -48,12 +48,10 @@ final class CustomerPayments
         return $payment;
     }
 
-    /** Pending, refused or expired: PVit may still confirm a later attempt on the same page. */
+    /** Pending, or closed on our side while PVit may still confirm it. */
     private function mayStillChange(Payment $payment): bool
     {
-        $status = (int) $payment->status;
-
-        return in_array($status, [PaymentStatus::Pending->value, PaymentStatus::Refused->value], true)
-            || ($status === PaymentStatus::Cancelled->value && $payment->expired_at !== null);
+        return (int) $payment->status === PaymentStatus::Pending->value
+            || $this->settlement->mayStillBePaid($payment);
     }
 }

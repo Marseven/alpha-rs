@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Payments;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\PvitException;
 use App\Models\Payment;
 use App\Models\Quote;
 use App\Models\User;
@@ -61,23 +62,24 @@ class PvitCardPaymentTest extends TestCase
         return Payment::sole();
     }
 
-    /** PVit's successive answers about the payment, then a notification for each. */
-    private function notifyWithStatuses(Payment $payment, string ...$statuses): void
+    /** PVit's successive answers about the payment. */
+    private function fakeStatuses(Payment $payment, string ...$statuses): void
     {
         $sequence = Http::sequence();
         foreach ($statuses as $status) {
             $sequence->push(['status' => $status, 'amount' => 50000, 'operator' => self::CARD, 'merchant_reference_id' => $payment->reference]);
         }
         Http::fake(['api.pvit.test/STATUSCODE/status*' => $sequence]);
+    }
 
-        foreach ($statuses as $status) {
-            $this->postJson('/notify/pvit/webhook-token-test', [
-                'transactionId' => 'PAYCARD1',
-                'merchantReferenceId' => $payment->reference,
-                'status' => $status,
-                'code' => 200,
-            ])->assertOk();
-        }
+    private function notify(Payment $payment, string $status): void
+    {
+        $this->postJson('/notify/pvit/webhook-token-test', [
+            'transactionId' => 'PAYCARD1',
+            'merchantReferenceId' => $payment->reference,
+            'status' => $status,
+            'code' => 200,
+        ])->assertOk();
     }
 
     public function test_a_card_payment_opens_the_card_form_on_the_card_account(): void
@@ -193,7 +195,8 @@ class PvitCardPaymentTest extends TestCase
     {
         $payment = $this->startedCardPayment();
 
-        $this->notifyWithStatuses($payment, 'SUCCESS');
+        $this->fakeStatuses($payment, 'SUCCESS');
+        $this->notify($payment, 'SUCCESS');
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/status')
             && $r['accountOperationCode'] === 'ACC_CARD');
@@ -208,7 +211,10 @@ class PvitCardPaymentTest extends TestCase
     {
         $payment = $this->startedCardPayment();
 
-        $this->notifyWithStatuses($payment, 'FAILED', 'SUCCESS');
+        $this->fakeStatuses($payment, 'FAILED', 'SUCCESS');
+        $this->notify($payment, 'FAILED');
+        $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
+        $this->notify($payment, 'SUCCESS');
 
         $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
         $this->assertSame(PaymentStatus::Paid->value, (int) $payment->quote->status);
@@ -219,9 +225,101 @@ class PvitCardPaymentTest extends TestCase
     {
         $payment = $this->startedCardPayment();
 
-        $this->notifyWithStatuses($payment, 'FAILED', 'FAILED');
+        $this->fakeStatuses($payment, 'FAILED', 'FAILED');
+        $this->notify($payment, 'FAILED');
+        $this->notify($payment, 'SUCCESS');
 
         $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
         $this->assertNotSame(PaymentStatus::Paid->value, (int) $payment->quote->status);
+    }
+
+    /** The client goes back to the quote instead of the return page: no second charge. */
+    public function test_paying_again_after_a_refusal_first_checks_the_refused_payment(): void
+    {
+        $payment = $this->startedCardPayment();
+        $this->fakeStatuses($payment, 'FAILED', 'SUCCESS');
+        $this->notify($payment, 'FAILED');
+
+        $this->post('/quote/pay/' . $payment->quote_id, ['operator' => 'AIRTEL_MONEY'])
+            ->assertRedirect(route('payment.return', ['reference' => $payment->reference]));
+
+        $this->assertSame(PaymentStatus::Paid->value, (int) Payment::sole()->status);
+    }
+
+    public function test_paying_again_after_a_real_refusal_opens_a_new_link(): void
+    {
+        $payment = $this->startedCardPayment();
+        $this->fakeStatuses($payment, 'FAILED', 'FAILED');
+        $this->notify($payment, 'FAILED');
+
+        $this->post('/quote/pay/' . $payment->quote_id, ['operator' => self::CARD])
+            ->assertRedirect('https://checkout.mypvit.pro/PAY1');
+
+        $this->assertSame(2, Payment::count());
+    }
+
+    private function assertCardOffered(User $user, bool $offered): void
+    {
+        $quote = $this->makeQuote($user);
+        $this->flushSession(); // another user may be signed in
+        $page = $this->actingAs($user)->get('/quote/payment/' . $quote->id)->assertOk()->assertSee('Airtel Money');
+        $offered ? $page->assertSee('Carte bancaire') : $page->assertDontSee('Carte bancaire');
+
+        $start = $this->actingAs($user)->post('/quote/pay/' . $quote->id, ['operator' => self::CARD]);
+        $offered ? $start->assertRedirect('https://checkout.mypvit.pro/PAY1') : $start->assertSessionHasErrors('operator');
+    }
+
+    public function test_the_card_can_be_opened_to_admins_only(): void
+    {
+        config(['services.pvit.card_access' => 'admin']);
+
+        $this->assertCardOffered($this->makeUser(), false);
+        $this->assertCardOffered($this->makeAdmin(), true);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function closedAccess(): array
+    {
+        return ['closed' => ['none'], 'a value we do not know' => ['yes']];
+    }
+
+    #[DataProvider('closedAccess')]
+    public function test_the_card_can_be_closed_to_everyone(string $access): void
+    {
+        config(['services.pvit.card_access' => $access]);
+
+        $this->assertCardOffered($this->makeUser(), false);
+        $this->assertCardOffered($this->makeAdmin(), false);
+    }
+
+    /** Security review: closing the card in an emergency must not lose the payments under way. */
+    public function test_a_payment_under_way_is_still_confirmed_once_the_card_is_closed(): void
+    {
+        $payment = $this->startedCardPayment();
+        config(['services.pvit.card_access' => 'none']);
+
+        $this->fakeStatuses($payment, 'SUCCESS');
+        $this->notify($payment, 'SUCCESS');
+
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
+    }
+
+    public function test_the_lab_does_not_offer_the_card_without_its_account(): void
+    {
+        config(['services.pvit.lab' => true, 'services.pvit.accounts.' . self::CARD => null]);
+
+        $this->assertCardOffered($this->makeAdmin(), false);
+    }
+
+    /** Security review: cutting the body first left part of the number, and separators hid it. */
+    public function test_a_phone_number_in_a_pvit_error_is_masked_whatever_its_form(): void
+    {
+        $spaced = PvitException::gateway('link', 422, '{"message":"Numéro +241 74 01-02.03 refusé"}')->getMessage();
+        $cut = PvitException::gateway('link', 422, str_repeat('x', 296) . '074010203')->getMessage();
+
+        $this->assertStringNotContainsString('74 01', $spaced);
+        $this->assertStringContainsString('refusé', $spaced);
+        $this->assertStringNotContainsString('0740', $cut);
+        $this->assertLessThan(360, strlen($cut));
     }
 }

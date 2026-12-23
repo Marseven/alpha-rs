@@ -56,6 +56,10 @@ return [
             'MOOV_MONEY' => env('PVIT_ACCOUNT_CODE_MOOV'),
             'VISA_MASTERCARD' => env('PVIT_ACCOUNT_CODE_CARD'),
         ],
+        // Who may start a card payment: all, admin (to try it for real first)
+        // or none. Keep the account set while payments are under way: it is
+        // what confirms them.
+        'card_access' => env('PVIT_CARD_ACCESS') ?: 'all',
         // Password of the Renew Secret API; the X-Secret key it issues lives 1 h.
         'secret_password' => env('PVIT_SECRET_PASSWORD'),
         // Per-API URL codes.

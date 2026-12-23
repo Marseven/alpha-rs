@@ -8,6 +8,7 @@ use App\DTOs\PaymentInitiation;
 use App\Enums\PaymentMethod;
 use App\Models\Folder;
 use App\Models\Quote;
+use App\Models\User;
 
 /**
  * Starts a charge with the payment aggregator. Bound to PvitGateway in
@@ -15,8 +16,8 @@ use App\Models\Quote;
  */
 interface PaymentGateway
 {
-    /** @return list<PaymentMethod> operators a client can pay with right now */
-    public function operators(): array;
+    /** @return list<PaymentMethod> methods this user can pay with right now */
+    public function operators(?User $user): array;
 
     /**
      * Never throws for a PSP problem: the failure comes back in the result.

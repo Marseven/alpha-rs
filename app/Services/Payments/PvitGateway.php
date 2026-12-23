@@ -6,9 +6,11 @@ namespace App\Services\Payments;
 
 use App\DTOs\PaymentInitiation;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Exceptions\PvitException;
 use App\Models\Folder;
 use App\Models\Quote;
+use App\Models\User;
 use App\Repositories\PaymentRepository;
 use App\Services\PaymentAmountResolver;
 use App\Services\Payments\Pvit\PvitAccounts;
@@ -31,18 +33,22 @@ final class PvitGateway implements PaymentGateway
     private const LINK_TTL = 900;
 
     /** Seconds one initiation may hold its entity lock (PVit timeouts included). */
-    private const INIT_LOCK_TTL = 60;
+    private const INIT_LOCK_TTL = 120;
+
+    /** A refusal this recent is checked again before another charge is opened. */
+    private const REFUSAL_RECHECK_HOURS = 24;
 
     public function __construct(
         private readonly PvitClient $client,
         private readonly PvitAccounts $accounts,
         private readonly PaymentRepository $payments,
+        private readonly PaymentSettlementService $settlement,
     ) {
     }
 
-    public function operators(): array
+    public function operators(?User $user): array
     {
-        return $this->accounts->operators();
+        return $this->accounts->operators($user?->isPlatformAdmin() ?? false);
     }
 
     public function initiate(string $type, Folder|Quote $entity, PaymentMethod $operator): PaymentInitiation
@@ -75,7 +81,7 @@ final class PvitGateway implements PaymentGateway
         }
 
         try {
-            return $this->start($type, $entity, $amount, $operator, $trace);
+            return $this->paidAfterRefusal($type, $entity) ?? $this->start($type, $entity, $amount, $operator, $trace);
         } finally {
             $lock->release();
         }
@@ -127,6 +133,24 @@ final class PvitGateway implements PaymentGateway
         ]);
 
         return PaymentInitiation::redirect($target);
+    }
+
+    /**
+     * A refused payment may have succeeded since, on a PVit page still open:
+     * show it as paid instead of charging the client twice.
+     */
+    private function paidAfterRefusal(string $type, Folder|Quote $entity): ?PaymentInitiation
+    {
+        $refused = $this->payments->latestRefusedFor($type, (int) $entity->id, now()->subHours(self::REFUSAL_RECHECK_HOURS));
+        if ($refused === null) {
+            return null;
+        }
+
+        $this->settlement->settle($refused->reference);
+
+        return (int) $refused->refresh()->status === PaymentStatus::Paid->value
+            ? PaymentInitiation::redirect(route('payment.return', ['reference' => $refused->reference]))
+            : null;
     }
 
     /** The client's number, sent to PVit only for a method that requires it. */

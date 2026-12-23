@@ -10,6 +10,7 @@ use App\Models\Folder;
 use App\Models\Payment;
 use App\Models\Quote;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Data access for payments; customer-facing reads are scoped to their owner. */
@@ -100,6 +101,35 @@ final class PaymentRepository
             ->orderBy('id')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * REFUSED payments opened since then on a known operator, latest first:
+     * the client may have succeeded on the same PVit page after the refusal.
+     *
+     * @return Collection<int, Payment>
+     */
+    public function refusedToRecheck(CarbonInterface $since, int $limit): Collection
+    {
+        return $this->recentlyRefused($since)->limit($limit)->get();
+    }
+
+    /** The latest of those for one folder or quote. */
+    public function latestRefusedFor(string $type, int $entityId, CarbonInterface $since): ?Payment
+    {
+        return $this->recentlyRefused($since)
+            ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
+            ->first();
+    }
+
+    /** @return Builder<Payment> */
+    private function recentlyRefused(CarbonInterface $since): Builder
+    {
+        return Payment::query()
+            ->where('status', PaymentStatus::Refused->value)
+            ->whereIn('operator', array_column(PaymentMethod::cases(), 'value'))
+            ->where('created_at', '>=', $since)
+            ->latest('id');
     }
 
     public function findByReference(string $reference): ?Payment

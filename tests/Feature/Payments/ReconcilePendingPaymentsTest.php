@@ -174,4 +174,61 @@ class ReconcilePendingPaymentsTest extends TestCase
 
         $this->assertSame(PaymentStatus::Cancelled->value, (int) $payment->refresh()->status);
     }
+
+    private function refusedPayment(string $reference, int $minutesAgo, ?int $quoteId = null): Payment
+    {
+        $payment = $this->pendingPayment($reference, $minutesAgo, $quoteId);
+        Payment::whereKey($payment->id)->update(['status' => PaymentStatus::Refused->value]);
+
+        return $payment;
+    }
+
+    private function statusCalls(): int
+    {
+        return Http::recorded(fn (Request $request) => str_contains($request->url(), '/status'))->count();
+    }
+
+    /**
+     * Security review: refused, then accepted on the same PVit page, but the
+     * status API was down when the second notification came. Nothing else would
+     * ever credit that client.
+     */
+    public function test_a_refused_payment_accepted_since_is_caught_up(): void
+    {
+        $quote = $this->makeQuote($this->makeUser());
+        $payment = $this->refusedPayment('RSRETRIED', 60, $quote->id);
+        $this->fakeStatuses(['RSRETRIED' => 'SUCCESS']);
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, (int) $quote->refresh()->status);
+    }
+
+    public function test_a_refused_payment_is_not_asked_about_at_every_run(): void
+    {
+        $payment = $this->refusedPayment('RSSTILLNO', 60);
+        $this->fakeStatuses(['RSSTILLNO' => 'FAILED']);
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+        $this->artisan('payments:reconcile')->assertSuccessful();
+        $this->assertSame(1, $this->statusCalls());
+
+        $this->travel(31)->minutes();
+        $this->artisan('payments:reconcile')->assertSuccessful();
+        $this->assertSame(2, $this->statusCalls());
+        $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
+    }
+
+    public function test_an_older_or_unattributed_refusal_is_left_alone(): void
+    {
+        $this->refusedPayment('RSYESTERDAY', 60 * 25);
+        $legacy = $this->refusedPayment('LEGACY02', 60);
+        Payment::whereKey($legacy->id)->update(['operator' => null]);
+        $this->fakeStatuses([]);
+
+        $this->artisan('payments:reconcile')->assertSuccessful();
+
+        Http::assertNothingSent();
+    }
 }

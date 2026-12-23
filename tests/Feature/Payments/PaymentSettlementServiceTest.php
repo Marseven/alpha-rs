@@ -51,6 +51,7 @@ class PaymentSettlementServiceTest extends TestCase
     {
         $payment = $this->pendingQuotePayment($reference);
         $payment->status = PaymentStatus::Refused->value;
+        $payment->operator = 'AIRTEL_MONEY';
         $payment->save();
 
         return $payment;
@@ -182,6 +183,33 @@ class PaymentSettlementServiceTest extends TestCase
         $this->provider->result = $answer;
 
         $this->assertSame($expected, $this->service()->settle('RSREFUSED'));
+        $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function refusalsTooUncertainToReopen(): array
+    {
+        return [
+            'opened more than a week ago' => [['created_at' => '-8 days']],
+            'no operator (older than the operator choice)' => [['operator' => null]],
+            'unknown operator' => [['operator' => 'EBILLING']],
+        ];
+    }
+
+    /** Security review: an old refusal must not be reopened, whatever PVit would answer. */
+    #[DataProvider('refusalsTooUncertainToReopen')]
+    public function test_an_old_or_unattributed_refusal_is_final(array $attributes): void
+    {
+        $payment = $this->refusedQuotePayment('RSOLDREFUSAL');
+        if (isset($attributes['created_at'])) {
+            $attributes['created_at'] = now()->modify($attributes['created_at']);
+        }
+        $payment->forceFill($attributes)->save();
+        $this->provider->result = PaymentVerificationResult::paid(100, 'RSOLDREFUSAL');
+
+        $this->service()->settle('RSOLDREFUSAL');
+
+        $this->assertSame(0, $this->provider->calls);
         $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
     }
 

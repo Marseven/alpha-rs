@@ -22,6 +22,8 @@ class PvitPhoneTest extends TestCase
             'international, 00 prefix' => ['0024174010203', '074010203'],
             'eight digits' => ['01720102', '01720102'],
             'foreign' => ['+33 6 12 34 56 78', '33612345678'],
+            'foreign, with the optional zero' => ['+33 (0)6 12 34 56 78', '33612345678'],
+            'Gabonese, with the optional zero' => ['+241 (0)74 01 02 03', '074010203'],
         ];
     }
 
@@ -39,6 +41,7 @@ class PvitPhoneTest extends TestCase
             'empty' => [''],
             'too short' => ['1234'],
             'no digit' => ['non communiqué'],
+            'an extension' => ['074010203 poste 12'],
             'two numbers in one field' => ['074010203 / 066010203'],
         ];
     }
