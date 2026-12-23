@@ -13,6 +13,7 @@ use App\Repositories\PaymentRepository;
 use App\Services\PaymentAmountResolver;
 use App\Services\Payments\Pvit\PvitAccounts;
 use App\Services\Payments\Pvit\PvitClient;
+use App\Services\Payments\Pvit\PvitPhone;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -61,6 +62,12 @@ final class PvitGateway implements PaymentGateway
             return PaymentInitiation::failed('already_paid');
         }
 
+        if ($operator->requiresPhone() && $this->payerPhone($entity, $operator) === null) {
+            Log::info('PVit charge refused: no usable phone number', ['trace' => $trace, 'type' => $type, 'entity_id' => $entity->id]);
+
+            return PaymentInitiation::failed('phone');
+        }
+
         // Two simultaneous clicks would both miss the link cache below.
         $lock = Cache::lock("payment:init:{$type}:{$entity->id}", self::INIT_LOCK_TTL);
         if (! $lock->get()) {
@@ -95,7 +102,13 @@ final class PvitGateway implements PaymentGateway
         ]);
 
         try {
-            $link = $this->client->createPaymentLink($reference, (int) round($amount), $type === 'folder' ? 'DOSSIER' : 'DEVIS', $operator);
+            $link = $this->client->createPaymentLink(
+                $reference,
+                (int) round($amount),
+                $type === 'folder' ? 'DOSSIER' : 'DEVIS',
+                $operator,
+                $this->payerPhone($entity, $operator),
+            );
         } catch (PvitException $e) {
             return $this->refused($e, $reference, $trace);
         }
@@ -114,6 +127,12 @@ final class PvitGateway implements PaymentGateway
         ]);
 
         return PaymentInitiation::redirect($target);
+    }
+
+    /** The client's number, sent to PVit only for a method that requires it. */
+    private function payerPhone(Folder|Quote $entity, PaymentMethod $operator): ?string
+    {
+        return $operator->requiresPhone() ? PvitPhone::format($entity->phone) : null;
     }
 
     private function refused(PvitException $e, string $reference, string $trace): PaymentInitiation

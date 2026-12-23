@@ -47,12 +47,14 @@ final class PvitClient
     }
 
     /**
-     * Ask PVit for a hosted checkout page (service WEB) that credits the
-     * account of the operator the client chose.
+     * Ask PVit for a hosted page (mobile money checkout or card form) that
+     * credits the account of the payment method the client chose.
+     *
+     * @param  string|null  $payerPhone  only for a method that requires it (PvitPhone format)
      *
      * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product, PaymentMethod $operator): PvitPaymentLink
+    public function createPaymentLink(string $reference, int $amount, string $product, PaymentMethod $operator, ?string $payerPhone = null): PvitPaymentLink
     {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
@@ -64,14 +66,14 @@ final class PvitClient
             ->post('/' . $this->config('url_code_link') . '/link', [
                 'amount' => $amount,
                 'reference' => $reference,
-                'service' => 'WEB',
+                'service' => $operator->linkService(),
                 'product' => $product,
                 'transaction_type' => 'PAYMENT',
                 'merchant_operation_account_code' => $account,
                 'callback_url_code' => $this->config('callback_url_code'),
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
-            ] + $this->redirectionCodes()));
+            ] + $this->redirectionCodes() + ($payerPhone !== null ? ['customer_account_number' => $payerPhone] : [])));
 
         $answer = $response->json();
         // A decodable body is not a success: PVit answers errors in JSON too.

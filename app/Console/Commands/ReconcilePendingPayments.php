@@ -22,7 +22,7 @@ final class ReconcilePendingPayments extends Command
     /** Let the webhook arrive first (PVit suggests ~3 minutes). */
     private const GRACE_MINUTES = 3;
 
-    /** A mobile money payment PVit still cannot confirm after this is dead. */
+    /** A payment PVit still cannot confirm after this is dead. */
     private const EXPIRY_HOURS = 24;
 
     /** Upper bound when PVit cannot be asked at all, so the backlog stays bounded. */

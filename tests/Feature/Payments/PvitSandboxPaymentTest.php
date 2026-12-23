@@ -96,6 +96,7 @@ class PvitSandboxPaymentTest extends TestCase
             'msisdn not from Gabon' => [500, '+33612345678', []],
             'msisdn with letters' => [500, '07411111a', []],
             'operator not a code' => [500, '074111111', ['--operator' => 'airtel money']],
+            'card, which has neither KYC nor REST charge' => [500, '074111111', ['--operator' => 'VISA_MASTERCARD']],
             'amount zero' => [0, '074111111', []],
             'amount not a number' => ['1e3', '074111111', []],
             'amount above the 5 000 XAF cap' => [5001, '074111111', []],

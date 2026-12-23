@@ -52,7 +52,7 @@
                             <th class="px-6 py-3 font-semibold">N° Produit</th>
                             <th class="px-6 py-3 font-semibold">Montant</th>
                             <th class="px-6 py-3 font-semibold">ID Transaction</th>
-                            <th class="px-6 py-3 font-semibold">Opérateur</th>
+                            <th class="px-6 py-3 font-semibold">Moyen de paiement</th>
                             <th class="px-6 py-3 font-semibold">Statut</th>
                         </tr>
                     </thead>

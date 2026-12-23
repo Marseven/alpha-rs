@@ -123,7 +123,7 @@ final class PvitSandboxPayment extends Command
         ], [
             'amount' => ['required', 'integer', 'min:1', 'max:' . self::MAX_AMOUNT],
             'msisdn' => ['required', 'regex:/\A0[67]\d{7}\z/'],
-            'operator' => ['required', 'string', Rule::enum(PaymentMethod::class)],
+            'operator' => ['required', 'string', Rule::enum(PaymentMethod::class)->only(PaymentMethod::mobileMoney())],
             'wait' => ['required', 'integer', 'min:0', 'max:600'],
         ], [
             'msisdn.regex' => 'Le numéro doit être un mobile gabonais de 9 chiffres commençant par 06 ou 07.',
