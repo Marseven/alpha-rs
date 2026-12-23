@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments\Pvit;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Exceptions\PvitException;
 
 /**
@@ -21,11 +21,11 @@ final class PvitAccounts
     private const LAB_KEY = 'account_code';
 
     /**
-     * @param  MobileOperator|null  $operator  null for a payment older than the operator choice
+     * @param  PaymentMethod|null  $operator  null for a payment older than the operator choice
      *
      * @throws PvitException when no account is configured for this operator
      */
-    public function codeFor(?MobileOperator $operator): string
+    public function codeFor(?PaymentMethod $operator): string
     {
         $key = $this->keyFor($operator);
         $code = $this->read($key);
@@ -33,17 +33,17 @@ final class PvitAccounts
         return $code !== '' ? $code : throw PvitException::configuration([$key]);
     }
 
-    /** @return list<MobileOperator> operators a client can pay with right now */
+    /** @return list<PaymentMethod> operators a client can pay with right now */
     public function operators(): array
     {
         return array_values(array_filter(
-            MobileOperator::cases(),
-            fn (MobileOperator $operator) => $this->read($this->keyFor($operator)) !== '',
+            PaymentMethod::cases(),
+            fn (PaymentMethod $operator) => $this->read($this->keyFor($operator)) !== '',
         ));
     }
 
     /** @throws PvitException for a payment without operator, once live */
-    private function keyFor(?MobileOperator $operator): string
+    private function keyFor(?PaymentMethod $operator): string
     {
         if (config('services.pvit.lab')) {
             return self::LAB_KEY;

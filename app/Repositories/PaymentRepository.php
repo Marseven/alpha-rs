@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Folder;
 use App\Models\Payment;
@@ -34,7 +34,7 @@ final class PaymentRepository
      * The PENDING payment already opened for this entity at this amount with
      * this operator, if any: a link credits the account of one operator only.
      */
-    public function latestPendingFor(string $type, int $entityId, float $amount, MobileOperator $operator): ?Payment
+    public function latestPendingFor(string $type, int $entityId, float $amount, PaymentMethod $operator): ?Payment
     {
         return Payment::query()
             ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
@@ -46,7 +46,7 @@ final class PaymentRepository
     }
 
     /** Store the PENDING payment of a charge (server-side amount, owner as customer). */
-    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount, MobileOperator $operator): Payment
+    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount, PaymentMethod $operator): Payment
     {
         $payment = new Payment();
         if ($type === 'folder') {
@@ -71,7 +71,7 @@ final class PaymentRepository
      * PENDING payment of a PVit lab test (pvit:sandbox-payment): tied to no
      * folder or quote and to no client, so no real record can end up paid.
      */
-    public function createSandboxPending(string $reference, int $amount, MobileOperator $operator): Payment
+    public function createSandboxPending(string $reference, int $amount, PaymentMethod $operator): Payment
     {
         $payment = new Payment();
         $payment->customer_id = '0';

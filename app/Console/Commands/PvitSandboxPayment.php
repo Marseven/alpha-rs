@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Exceptions\PvitException;
 use App\Models\Payment;
@@ -112,7 +112,7 @@ final class PvitSandboxPayment extends Command
         return self::SUCCESS;
     }
 
-    /** @return array{amount: int, msisdn: string, operator: MobileOperator, wait: int}|null */
+    /** @return array{amount: int, msisdn: string, operator: PaymentMethod, wait: int}|null */
     private function validatedInput(): ?array
     {
         $validator = Validator::make([
@@ -123,7 +123,7 @@ final class PvitSandboxPayment extends Command
         ], [
             'amount' => ['required', 'integer', 'min:1', 'max:' . self::MAX_AMOUNT],
             'msisdn' => ['required', 'regex:/\A0[67]\d{7}\z/'],
-            'operator' => ['required', 'string', Rule::enum(MobileOperator::class)],
+            'operator' => ['required', 'string', Rule::enum(PaymentMethod::class)],
             'wait' => ['required', 'integer', 'min:0', 'max:600'],
         ], [
             'msisdn.regex' => 'Le numéro doit être un mobile gabonais de 9 chiffres commençant par 06 ou 07.',
@@ -143,7 +143,7 @@ final class PvitSandboxPayment extends Command
         return [
             'amount' => (int) $data['amount'],
             'msisdn' => (string) $data['msisdn'],
-            'operator' => MobileOperator::from($data['operator']),
+            'operator' => PaymentMethod::from($data['operator']),
             'wait' => (int) $data['wait'],
         ];
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments\Pvit;
 
 use App\DTOs\PvitPaymentLink;
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Exceptions\PvitException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
@@ -52,7 +52,7 @@ final class PvitClient
      *
      * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product, MobileOperator $operator): PvitPaymentLink
+    public function createPaymentLink(string $reference, int $amount, string $product, PaymentMethod $operator): PvitPaymentLink
     {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
@@ -96,7 +96,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function initiateRestPayment(string $reference, int $amount, string $msisdn, MobileOperator $operator): array
+    public function initiateRestPayment(string $reference, int $amount, string $msisdn, PaymentMethod $operator): array
     {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_payment', 'callback_url_code',
@@ -138,7 +138,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function customerKyc(string $msisdn, MobileOperator $operator): string
+    public function customerKyc(string $msisdn, PaymentMethod $operator): string
     {
         $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_kyc']);
         $account = $this->accounts->codeFor($operator);
@@ -169,7 +169,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function transactionStatus(string $reference, ?MobileOperator $operator): array
+    public function transactionStatus(string $reference, ?PaymentMethod $operator): array
     {
         $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_status']);
         $account = $this->accounts->codeFor($operator);

@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 
 /**
  * A PSP that can confirm a transaction status out-of-band (server-to-server),
@@ -15,7 +15,7 @@ interface PaymentProviderInterface
      * (return a non-successful result) when they cannot positively confirm
      * the payment.
      *
-     * @param  MobileOperator|null  $operator  operator the payment was started with, when known
+     * @param  PaymentMethod|null  $operator  operator the payment was started with, when known
      */
-    public function verify(string $reference, ?MobileOperator $operator = null): PaymentVerificationResult;
+    public function verify(string $reference, ?PaymentMethod $operator = null): PaymentVerificationResult;
 }

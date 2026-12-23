@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments;
 
 use App\DTOs\PaymentInitiation;
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Exceptions\PvitException;
 use App\Models\Folder;
 use App\Models\Quote;
@@ -44,7 +44,7 @@ final class PvitGateway implements PaymentGateway
         return $this->accounts->operators();
     }
 
-    public function initiate(string $type, Folder|Quote $entity, MobileOperator $operator): PaymentInitiation
+    public function initiate(string $type, Folder|Quote $entity, PaymentMethod $operator): PaymentInitiation
     {
         $trace = (string) Str::uuid();
         $amount = PaymentAmountResolver::for($type, $entity);
@@ -74,7 +74,7 @@ final class PvitGateway implements PaymentGateway
         }
     }
 
-    private function start(string $type, Folder|Quote $entity, float $amount, MobileOperator $operator, string $trace): PaymentInitiation
+    private function start(string $type, Folder|Quote $entity, float $amount, PaymentMethod $operator, string $trace): PaymentInitiation
     {
         $pending = $this->payments->latestPendingFor($type, (int) $entity->id, $amount, $operator);
         $cachedLink = $pending ? Cache::get($this->linkKey($pending->reference)) : null;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Services\Payments\PaymentGateway;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,8 +38,8 @@ final class StartPaymentRequest extends FormRequest
         ];
     }
 
-    public function operator(): MobileOperator
+    public function operator(): PaymentMethod
     {
-        return MobileOperator::from($this->validated('operator'));
+        return PaymentMethod::from($this->validated('operator'));
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SettlementOutcome;
 use App\Events\PaymentSettled;
@@ -55,7 +55,7 @@ final class PaymentSettlementService
             return $outcome;
         }
 
-        $result = $this->provider->verify($reference, MobileOperator::tryFrom((string) $payment->operator));
+        $result = $this->provider->verify($reference, PaymentMethod::tryFrom((string) $payment->operator));
 
         return match (true) {
             $result->successful => $this->settleAsPaid($payment, $result, $providerTransactionId),

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Exceptions\PvitException;
 use App\Services\Payments\Pvit\PvitClient;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +22,7 @@ final class PvitProvider implements PaymentProviderInterface
     {
     }
 
-    public function verify(string $reference, ?MobileOperator $operator = null): PaymentVerificationResult
+    public function verify(string $reference, ?PaymentMethod $operator = null): PaymentVerificationResult
     {
         try {
             $body = $this->client->transactionStatus($reference, $operator);

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments;
 
 use App\DTOs\PaymentInitiation;
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Models\Folder;
 use App\Models\Quote;
 
@@ -15,7 +15,7 @@ use App\Models\Quote;
  */
 interface PaymentGateway
 {
-    /** @return list<MobileOperator> operators a client can pay with right now */
+    /** @return list<PaymentMethod> operators a client can pay with right now */
     public function operators(): array;
 
     /**
@@ -23,5 +23,5 @@ interface PaymentGateway
      *
      * @param  'folder'|'quote'  $type
      */
-    public function initiate(string $type, Folder|Quote $entity, MobileOperator $operator): PaymentInitiation;
+    public function initiate(string $type, Folder|Quote $entity, PaymentMethod $operator): PaymentInitiation;
 }
