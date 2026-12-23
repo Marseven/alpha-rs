@@ -145,16 +145,32 @@ class PaymentReturnTest extends TestCase
         $this->assertSame(0, $this->provider->calls);
     }
 
-    public function test_return_page_shows_a_refused_payment_without_asking_pvit(): void
+    public function test_a_refused_payment_still_unconfirmed_is_shown_unsuccessful(): void
     {
-        [$owner] = $this->quoteWithPayment('RSDECLINED', PaymentStatus::Refused);
+        [$owner, , $payment] = $this->quoteWithPayment('RSDECLINED', PaymentStatus::Refused);
 
         $this->actingAs($owner)
             ->get('/paiement/retour?reference=RSDECLINED')
             ->assertOk()
             ->assertSee('Paiement non abouti');
 
-        $this->assertSame(0, $this->provider->calls);
+        $this->assertSame(1, $this->provider->calls);
+        $this->assertSame(PaymentStatus::Refused->value, (int) $payment->refresh()->status);
+    }
+
+    /** Refused, then accepted on the same PVit page: the client must not be asked to pay again. */
+    public function test_a_refused_payment_that_pvit_confirms_is_shown_paid(): void
+    {
+        [$owner, $quote, $payment] = $this->quoteWithPayment('RSRETRIED', PaymentStatus::Refused);
+        $this->provider->result = PaymentVerificationResult::paid(50000, 'RSRETRIED');
+
+        $this->actingAs($owner)
+            ->get('/paiement/retour')
+            ->assertOk()
+            ->assertSee('Paiement confirmé');
+
+        $this->assertSame(PaymentStatus::Paid->value, (int) $payment->refresh()->status);
+        $this->assertSame(PaymentStatus::Paid->value, (int) $quote->refresh()->status);
     }
 
     public function test_an_expired_payment_still_unconfirmed_is_shown_unsuccessful(): void

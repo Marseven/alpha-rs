@@ -158,12 +158,12 @@ final class PaymentSettlementService
     {
         $status = (int) $payment->status;
 
-        if (in_array($status, [PaymentStatus::Paid->value, PaymentStatus::Refused->value], true)) {
+        if ($status === PaymentStatus::Paid->value) {
             return SettlementOutcome::AlreadySettled;
         }
 
-        if ($status === PaymentStatus::Pending->value || $this->isExpired($payment)) {
-            return null; // an expired payment: the client may still pay a link we gave up on
+        if ($status === PaymentStatus::Pending->value || $this->mayStillBePaid($payment)) {
+            return null;
         }
 
         Log::warning('Payment settlement: payment is not pending', [
@@ -189,8 +189,8 @@ final class PaymentSettlementService
                 return false;
             }
 
-            if ($this->isExpired($locked)) {
-                Log::warning('Payment confirmed after its expiry', ['reference' => $locked->reference]);
+            if ($this->mayStillBePaid($locked)) {
+                Log::warning('Payment confirmed after its expiry or refusal', ['reference' => $locked->reference]);
             }
 
             $apply($locked);
@@ -205,11 +205,20 @@ final class PaymentSettlementService
         });
     }
 
-    /** PENDING moves anywhere; an expired payment can only be paid. */
+    /** PENDING moves anywhere; a refused or expired payment can only be paid. */
     private function canMove(Payment $payment, PaymentStatus $to): bool
     {
         return (int) $payment->status === PaymentStatus::Pending->value
-            || ($to === PaymentStatus::Paid && $this->isExpired($payment));
+            || ($to === PaymentStatus::Paid && $this->mayStillBePaid($payment));
+    }
+
+    /**
+     * Closed on our side while PVit's page may still be open: the client can
+     * pay a link we gave up on, or succeed there after a first refusal.
+     */
+    private function mayStillBePaid(Payment $payment): bool
+    {
+        return (int) $payment->status === PaymentStatus::Refused->value || $this->isExpired($payment);
     }
 
     /** Cancelled by payments:reconcile (legacy cancellations have no expiry date). */

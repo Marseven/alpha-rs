@@ -33,7 +33,7 @@ final class CustomerPayments
     /**
      * Bring a payment that may still change up to date by asking PVit
      * server-to-server, through the same settlement rules as the webhook
-     * (amount, idempotence, state). Paid or refused payments are not checked.
+     * (amount, idempotence, state). A paid payment is not checked.
      */
     public function refreshStatus(Payment $payment): Payment
     {
@@ -48,12 +48,12 @@ final class CustomerPayments
         return $payment;
     }
 
-    /** Pending, or expired by the reconciliation: PVit may still confirm a late payment. */
+    /** Pending, refused or expired: PVit may still confirm a later attempt on the same page. */
     private function mayStillChange(Payment $payment): bool
     {
         $status = (int) $payment->status;
 
-        return $status === PaymentStatus::Pending->value
+        return in_array($status, [PaymentStatus::Pending->value, PaymentStatus::Refused->value], true)
             || ($status === PaymentStatus::Cancelled->value && $payment->expired_at !== null);
     }
 }
