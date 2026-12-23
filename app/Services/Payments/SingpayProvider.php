@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SingpayProvider implements PaymentProviderInterface
 {
-    public function verify(string $reference, ?\App\Enums\MobileOperator $operator = null): PaymentVerificationResult
+    public function verify(string $reference, ?\App\Enums\PaymentMethod $operator = null): PaymentVerificationResult
     {
         $url = config('services.singpay.inquiry_url');
         if (empty($url)) {

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Services\Payments\PaymentGateway;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Start of a quote or folder payment: its owner picks the mobile money operator. */
+/** Start of a quote or folder payment: its owner picks how to pay. */
 final class StartPaymentRequest extends FormRequest
 {
     /** Policy "pay" of the quote or folder, checked before the input is looked at. */
@@ -25,7 +25,7 @@ final class StartPaymentRequest extends FormRequest
     {
         return [
             // Rule::in, not Rule::enum()->only(): an empty only() would allow every case.
-            'operator' => ['required', 'string', Rule::in(array_column($gateway->operators(), 'value'))],
+            'operator' => ['required', 'string', Rule::in(array_column($gateway->operators($this->user()), 'value'))],
         ];
     }
 
@@ -33,13 +33,13 @@ final class StartPaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'operator.required' => 'Choisissez votre opérateur mobile money.',
-            'operator' => "Cet opérateur n'est pas disponible pour le moment.",
+            'operator.required' => 'Choisissez votre moyen de paiement.',
+            'operator' => "Ce moyen de paiement n'est pas disponible pour le moment.",
         ];
     }
 
-    public function operator(): MobileOperator
+    public function operator(): PaymentMethod
     {
-        return MobileOperator::from($this->validated('operator'));
+        return PaymentMethod::from($this->validated('operator'));
     }
 }

@@ -23,4 +23,12 @@ final readonly class PaymentInitiation
     {
         return new self(false, null, $reason);
     }
+
+    /** What to tell the client when the charge could not start. */
+    public function errorMessage(): string
+    {
+        return $this->reason === 'phone'
+            ? 'Le numéro de téléphone de votre demande ne permet pas de payer par carte. Contactez-nous pour le corriger, ou choisissez un autre moyen de paiement.'
+            : "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.";
+    }
 }

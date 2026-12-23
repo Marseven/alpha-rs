@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Folder;
 use App\Models\Payment;
 use App\Models\Quote;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Data access for payments; customer-facing reads are scoped to their owner. */
@@ -34,7 +35,7 @@ final class PaymentRepository
      * The PENDING payment already opened for this entity at this amount with
      * this operator, if any: a link credits the account of one operator only.
      */
-    public function latestPendingFor(string $type, int $entityId, float $amount, MobileOperator $operator): ?Payment
+    public function latestPendingFor(string $type, int $entityId, float $amount, PaymentMethod $operator): ?Payment
     {
         return Payment::query()
             ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
@@ -46,7 +47,7 @@ final class PaymentRepository
     }
 
     /** Store the PENDING payment of a charge (server-side amount, owner as customer). */
-    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount, MobileOperator $operator): Payment
+    public function createPending(string $type, Folder|Quote $entity, string $reference, float $amount, PaymentMethod $operator): Payment
     {
         $payment = new Payment();
         if ($type === 'folder') {
@@ -71,7 +72,7 @@ final class PaymentRepository
      * PENDING payment of a PVit lab test (pvit:sandbox-payment): tied to no
      * folder or quote and to no client, so no real record can end up paid.
      */
-    public function createSandboxPending(string $reference, int $amount, MobileOperator $operator): Payment
+    public function createSandboxPending(string $reference, int $amount, PaymentMethod $operator): Payment
     {
         $payment = new Payment();
         $payment->customer_id = '0';
@@ -100,6 +101,35 @@ final class PaymentRepository
             ->orderBy('id')
             ->limit($limit)
             ->get();
+    }
+
+    /**
+     * REFUSED payments opened since then on a known operator, latest first:
+     * the client may have succeeded on the same PVit page after the refusal.
+     *
+     * @return Collection<int, Payment>
+     */
+    public function refusedToRecheck(CarbonInterface $since, int $limit): Collection
+    {
+        return $this->recentlyRefused($since)->limit($limit)->get();
+    }
+
+    /** The latest of those for one folder or quote. */
+    public function latestRefusedFor(string $type, int $entityId, CarbonInterface $since): ?Payment
+    {
+        return $this->recentlyRefused($since)
+            ->where($type === 'folder' ? 'folder_id' : 'quote_id', $entityId)
+            ->first();
+    }
+
+    /** @return Builder<Payment> */
+    private function recentlyRefused(CarbonInterface $since): Builder
+    {
+        return Payment::query()
+            ->where('status', PaymentStatus::Refused->value)
+            ->whereIn('operator', array_column(PaymentMethod::cases(), 'value'))
+            ->where('created_at', '>=', $since)
+            ->latest('id');
     }
 
     public function findByReference(string $reference): ?Payment

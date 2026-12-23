@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payments\Pvit;
 
 use App\DTOs\PvitPaymentLink;
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Exceptions\PvitException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
@@ -15,7 +15,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 
 /**
  * HTTP client for the PVit API v2 (docs.mypvit.pro).
@@ -47,13 +46,20 @@ final class PvitClient
     }
 
     /**
-     * Ask PVit for a hosted checkout page (service WEB) that credits the
-     * account of the operator the client chose.
+     * Ask PVit for a hosted page (mobile money checkout or card form) that
+     * credits the account of the payment method the client chose.
+     *
+     * @param  string|null  $payerPhone  only for a method that requires it (PvitPhone format)
      *
      * @throws PvitException when PVit refused the request or its answer is unusable
      */
-    public function createPaymentLink(string $reference, int $amount, string $product, MobileOperator $operator): PvitPaymentLink
-    {
+    public function createPaymentLink(
+        string $reference,
+        int $amount,
+        string $product,
+        PaymentMethod $operator,
+        #[\SensitiveParameter] ?string $payerPhone = null,
+    ): PvitPaymentLink {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_link', 'callback_url_code',
         ]);
@@ -64,14 +70,14 @@ final class PvitClient
             ->post('/' . $this->config('url_code_link') . '/link', [
                 'amount' => $amount,
                 'reference' => $reference,
-                'service' => 'WEB',
+                'service' => $operator->linkService(),
                 'product' => $product,
                 'transaction_type' => 'PAYMENT',
                 'merchant_operation_account_code' => $account,
                 'callback_url_code' => $this->config('callback_url_code'),
                 'owner_charge' => $this->config('owner_charge'),
                 'owner_charge_operator' => $this->config('owner_charge'),
-            ] + $this->redirectionCodes()));
+            ] + $this->redirectionCodes() + ($payerPhone !== null ? ['customer_account_number' => $payerPhone] : [])));
 
         $answer = $response->json();
         // A decodable body is not a success: PVit answers errors in JSON too.
@@ -80,7 +86,7 @@ final class PvitClient
             : null;
 
         if ($link === null) {
-            throw PvitException::gateway('link', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('link', $response->status(), $response->body());
         }
 
         return $link;
@@ -96,7 +102,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function initiateRestPayment(string $reference, int $amount, string $msisdn, MobileOperator $operator): array
+    public function initiateRestPayment(string $reference, int $amount, string $msisdn, PaymentMethod $operator): array
     {
         $this->assertConfigured([
             'base_url', 'secret_password', 'url_code_secret', 'url_code_payment', 'callback_url_code',
@@ -127,7 +133,7 @@ final class PvitClient
         if (! $response->successful() || ! in_array($status, ['PENDING', 'SUCCESS'], true)
             || ! $this->onlyHolds($answer, ['status_code', 'statusCode'], '200')
             || ! $this->onlyHolds($answer, ['merchant_reference_id', 'merchantReferenceId'], $reference)) {
-            throw PvitException::gateway('rest', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('rest', $response->status(), $response->body());
         }
 
         return $answer;
@@ -138,7 +144,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function customerKyc(string $msisdn, MobileOperator $operator): string
+    public function customerKyc(string $msisdn, PaymentMethod $operator): string
     {
         $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_kyc']);
         $account = $this->accounts->codeFor($operator);
@@ -155,7 +161,7 @@ final class PvitClient
             // The holder's name lives in "data": never in an exception message.
             $safe = is_array($response->json()) ? (string) json_encode(Arr::except($response->json(), ['data'])) : '';
 
-            throw PvitException::gateway('kyc', $response->status(), Str::limit($safe, 300));
+            throw PvitException::gateway('kyc', $response->status(), $safe);
         }
 
         return trim($name);
@@ -169,7 +175,7 @@ final class PvitClient
      *
      * @throws PvitException
      */
-    public function transactionStatus(string $reference, ?MobileOperator $operator): array
+    public function transactionStatus(string $reference, ?PaymentMethod $operator): array
     {
         $this->assertConfigured(['base_url', 'secret_password', 'url_code_secret', 'url_code_status']);
         $account = $this->accounts->codeFor($operator);
@@ -182,7 +188,7 @@ final class PvitClient
             ]));
 
         if (! $response->successful() || ! is_array($response->json())) {
-            throw PvitException::gateway('status', $response->status(), Str::limit($response->body(), 300));
+            throw PvitException::gateway('status', $response->status(), $response->body());
         }
 
         return $response->json();

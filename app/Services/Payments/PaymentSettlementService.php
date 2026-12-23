@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Payments;
 
-use App\Enums\MobileOperator;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SettlementOutcome;
 use App\Events\PaymentSettled;
@@ -19,9 +19,10 @@ use Illuminate\Support\Facades\Log;
  * What triggers it (the PSP webhook, the reconciliation command) is never
  * trusted: PVit does not sign its callbacks, so the status and the amount
  * always come from a server-to-server inquiry. Transitions are PENDING -> PAID
- * and PENDING -> REFUSED, plus EXPIRED -> PAID when PVit confirms a payment
- * made after our expiry; a replay is a no-op, and the row is locked so two
- * concurrent notifications cannot both settle it.
+ * and PENDING -> REFUSED, plus EXPIRED or REFUSED -> PAID when PVit confirms a
+ * payment made after our expiry or a first refusal; a replay on a paid payment
+ * is a no-op, and the row is locked so two concurrent notifications cannot
+ * both settle it.
  */
 final class PaymentSettlementService
 {
@@ -31,6 +32,9 @@ final class PaymentSettlementService
      * only loaded with the HTTP controllers, not in the console.
      */
     public const SETTLED_ENTITY_STATUSES = [5, 6];
+
+    /** Past this age, a refusal is final: no PVit page stays open that long. */
+    private const REFUSAL_FINAL_AFTER_DAYS = 7;
 
     public function __construct(
         private readonly PaymentProviderInterface $provider,
@@ -55,7 +59,7 @@ final class PaymentSettlementService
             return $outcome;
         }
 
-        $result = $this->provider->verify($reference, MobileOperator::tryFrom((string) $payment->operator));
+        $result = $this->provider->verify($reference, PaymentMethod::tryFrom((string) $payment->operator));
 
         return match (true) {
             $result->successful => $this->settleAsPaid($payment, $result, $providerTransactionId),
@@ -158,12 +162,12 @@ final class PaymentSettlementService
     {
         $status = (int) $payment->status;
 
-        if (in_array($status, [PaymentStatus::Paid->value, PaymentStatus::Refused->value], true)) {
+        if ($status === PaymentStatus::Paid->value) {
             return SettlementOutcome::AlreadySettled;
         }
 
-        if ($status === PaymentStatus::Pending->value || $this->isExpired($payment)) {
-            return null; // an expired payment: the client may still pay a link we gave up on
+        if ($status === PaymentStatus::Pending->value || $this->mayStillBePaid($payment)) {
+            return null;
         }
 
         Log::warning('Payment settlement: payment is not pending', [
@@ -189,8 +193,8 @@ final class PaymentSettlementService
                 return false;
             }
 
-            if ($this->isExpired($locked)) {
-                Log::warning('Payment confirmed after its expiry', ['reference' => $locked->reference]);
+            if ($this->mayStillBePaid($locked)) {
+                Log::warning('Payment confirmed after its expiry or refusal', ['reference' => $locked->reference]);
             }
 
             $apply($locked);
@@ -205,11 +209,27 @@ final class PaymentSettlementService
         });
     }
 
-    /** PENDING moves anywhere; an expired payment can only be paid. */
+    /** PENDING moves anywhere; a refused or expired payment can only be paid. */
     private function canMove(Payment $payment, PaymentStatus $to): bool
     {
         return (int) $payment->status === PaymentStatus::Pending->value
-            || ($to === PaymentStatus::Paid && $this->isExpired($payment));
+            || ($to === PaymentStatus::Paid && $this->mayStillBePaid($payment));
+    }
+
+    /**
+     * Closed on our side while PVit's page may still be open: the client can
+     * pay a link we gave up on, or succeed there after a first refusal. An old
+     * refusal, or one whose account is unknown, is never reopened.
+     */
+    public function mayStillBePaid(Payment $payment): bool
+    {
+        if ($this->isExpired($payment)) {
+            return true;
+        }
+
+        return (int) $payment->status === PaymentStatus::Refused->value
+            && PaymentMethod::tryFrom((string) $payment->operator) !== null
+            && (bool) $payment->created_at?->gt(now()->subDays(self::REFUSAL_FINAL_AFTER_DAYS));
     }
 
     /** Cancelled by payments:reconcile (legacy cancellations have no expiry date). */

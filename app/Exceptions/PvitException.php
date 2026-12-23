@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -14,6 +15,9 @@ use Throwable;
  */
 final class PvitException extends RuntimeException
 {
+    /** Longest part of a PVit error body kept in a message. */
+    private const BODY_LIMIT = 300;
+
     public function __construct(
         string $message,
         public readonly string $reason,
@@ -49,10 +53,15 @@ final class PvitException extends RuntimeException
         return new self("PVit secret renewal refused (HTTP {$status})", 'authentication');
     }
 
-    /** Error bodies may echo the payer's number or our account code: both are masked. */
+    /**
+     * Error bodies may echo the payer's number (with or without separators) or
+     * our account code. Both are masked before the body is cut: cutting first
+     * could leave the start of a number too short to be recognised.
+     */
     public static function gateway(string $operation, int $status, string $body): self
     {
-        $safeBody = (string) preg_replace(['/ACC_\w+/i', '/\d{6,}/'], ['ACC_***', '******'], $body);
+        $safeBody = (string) preg_replace(['/ACC_\w+/i', '/\d(?:[ .\-]?\d){5,}/'], ['ACC_***', '******'], $body);
+        $safeBody = Str::limit($safeBody, self::BODY_LIMIT);
 
         return new self("PVit {$operation} rejected (HTTP {$status}): {$safeBody}", 'gateway', null, $status);
     }

@@ -133,16 +133,21 @@
                         {{-- POST + CSRF : lancer un paiement appelle PVit, jamais sur un simple lien. --}}
                         <form method="POST" action="{{ url('quote/pay/' . $quote->id) }}" class="mt-5">
                             @csrf
-                            {{-- L'opérateur choisi décide du compte PVit encaissé (un compte par opérateur). --}}
+                            {{-- Le moyen choisi décide du compte PVit encaissé (un compte par moyen). --}}
                             <fieldset @error('operator') aria-describedby="operator-error" @enderror>
-                                <legend class="mb-2 text-base font-semibold text-ink">Votre opérateur mobile money</legend>
-                                <div class="grid gap-3 sm:grid-cols-2">
+                                <legend class="mb-2 text-base font-semibold text-ink">Votre moyen de paiement</legend>
+                                <div class="grid gap-3 {{ count($operators) === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
                                     @foreach ($operators as $operator)
                                         <label class="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-lg border-[1.5px] border-line bg-white px-4 py-3 transition-colors hover:border-primary-200 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600 has-[:focus-visible]:ring-offset-2">
                                             <input type="radio" name="operator" value="{{ $operator->value }}" required
                                                 @checked(old('operator') === $operator->value || count($operators) === 1)
                                                 class="h-5 w-5 border-line text-primary-600 focus:ring-0 focus:ring-offset-0">
-                                            <span class="text-base font-semibold text-ink">{{ $operator->label() }}</span>
+                                            <span>
+                                                <span class="block text-base font-semibold text-ink">{{ $operator->label() }}</span>
+                                                @if ($operator->hint())
+                                                    <span class="block text-sm text-ink-muted">{{ $operator->hint() }}</span>
+                                                @endif
+                                            </span>
                                         </label>
                                     @endforeach
                                 </div>
@@ -157,7 +162,7 @@
                                 </x-ui.button>
                             </div>
                         </form>
-                        <p class="mt-3 text-center text-sm text-ink-muted">Vous validez le paiement sur la page sécurisée de PVit. Les frais de transaction de PVit et de l'opérateur s'ajoutent à ce montant.</p>
+                        <p class="mt-3 text-center text-sm text-ink-muted">Vous validez le paiement sur la page sécurisée de PVit. Les frais de transaction s'ajoutent à ce montant.</p>
                         <p class="mt-4 flex items-center justify-center gap-1.5 text-[13px] text-ink-muted">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
                             Paiement sécurisé

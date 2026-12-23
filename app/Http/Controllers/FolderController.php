@@ -128,7 +128,7 @@ class FolderController extends Controller
 
         return $result->ok
             ? redirect()->away($result->link)
-            : back()->with('error', "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.");
+            : back()->with('error', $result->errorMessage());
     }
 
     public function update(Request $request, Folder $folder)

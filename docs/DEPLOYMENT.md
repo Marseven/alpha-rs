@@ -84,6 +84,8 @@ SESSION_DRIVER=database
 
 # Paiement PVit (cf. SECURITY.md et docs/modules/pvit.md)
 PVIT_ACCOUNT_CODE_AIRTEL=ACC_... ; PVIT_ACCOUNT_CODE_MOOV=ACC_...   # live : un compte par opérateur
+PVIT_ACCOUNT_CODE_CARD=      # facultatif : compte « Visa ou Mastercard » ; vide, la carte n'est pas proposée
+PVIT_CARD_ACCESS=admin       # admin (essai réel), all (tous les clients, valeur par défaut) ou none (carte fermée)
 PVIT_ACCOUNT_CODE=ACC_...    # compte TEST, utilisé seulement avec PVIT_LAB=true
 PVIT_SECRET_PASSWORD=...
 PVIT_URL_CODE_SECRET=... ; PVIT_URL_CODE_LINK=... ; PVIT_URL_CODE_STATUS=...
@@ -110,6 +112,17 @@ QUOTE_PAYMENT_AMOUNT=50000
    n'est pas proposé. En sandbox (`PVIT_LAB=true`), seul le « Compte TEST »
    (`PVIT_ACCOUNT_CODE`) sert, pour les deux opérateurs : les codes live peuvent
    donc être renseignés à l'avance.
+   **Carte bancaire** : créer un compte « Visa ou Mastercard » et mettre son code
+   dans `PVIT_ACCOUNT_CODE_CARD`, **avec `PVIT_CARD_ACCESS=admin`**, puis relancer
+   `deploy.sh`, qui annonce qui voit la carte. Faire un paiement réel depuis un
+   compte administrateur ; s'il est confirmé, passer à `all`. ⚠️ Sans
+   `PVIT_CARD_ACCESS`, la carte est ouverte à tous dès que le compte est
+   renseigné. Retour arrière, même en urgence : `PVIT_CARD_ACCESS=none`, puis
+   `deploy.sh`. **Ne pas vider `PVIT_ACCOUNT_CODE_CARD`** : c'est ce compte qui
+   permet de confirmer les paiements par carte en cours. L'argent ne va
+   que vers un compte bancaire CEMAC, sur demande dans l'espace PVit (jusqu'à 5
+   jours ouvrés), et PVit ne permet pas de décaissement depuis ce compte : un
+   remboursement se fait hors de l'application.
 2. **APIs** : définir le mot de passe de l'API Renew Secret et relever les codes
    URL des API *renew-secret*, *link* et *status*, plus *rest* et *kyc* pour la
    validation en sandbox (ci-dessous).

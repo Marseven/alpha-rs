@@ -34,13 +34,13 @@
             @elseif ($state === 'pending')
                 <p class="mt-3 text-base text-ink-muted">
                     @if ($autoRefresh)
-                        Nous attendons la confirmation de votre opérateur, en général en moins de 3 minutes. Cette page se met à jour automatiquement ; vous pouvez aussi la quitter, votre espace client sera mis à jour dès la confirmation.
+                        Nous attendons la confirmation de votre paiement, en général en moins de 3 minutes. Cette page se met à jour automatiquement ; vous pouvez aussi la quitter, votre espace client sera mis à jour dès la confirmation.
                     @else
-                        Votre opérateur n'a pas encore confirmé ce paiement. Rechargez cette page dans quelques minutes ; votre espace client sera mis à jour dès la confirmation.
+                        Ce paiement n'est pas encore confirmé. Rechargez cette page dans quelques minutes ; votre espace client sera mis à jour dès la confirmation.
                     @endif
                 </p>
             @else
-                <p class="mt-3 text-base text-ink-muted">Votre opérateur n'a pas confirmé ce paiement. Vous pouvez réessayer depuis votre espace client.</p>
+                <p class="mt-3 text-base text-ink-muted">Ce paiement n'a pas été confirmé. Vous pouvez réessayer depuis votre espace client.</p>
             @endif
 
             <x-ui.card class="mt-6" padding="p-0">
@@ -98,7 +98,7 @@
                 {{-- Transaction --}}
                 <div class="grid gap-6 border-t border-line bg-canvas p-6 sm:grid-cols-4">
                     <div>
-                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Opérateur</div>
+                        <div class="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Moyen de paiement</div>
                         <div class="mt-1 text-base font-semibold text-ink">{{ $payment->operatorLabel() ?? '—' }}</div>
                     </div>
                     <div>

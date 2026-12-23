@@ -64,8 +64,10 @@ php artisan view:cache || true
 # (noms des clés seulement, jamais leurs valeurs). Les codes de redirection
 # succès/échec sont facultatifs : la page de retour interroge l'API Statut.
 # Comptes : PVIT_ACCOUNT_CODE en lab, PVIT_ACCOUNT_CODE_AIRTEL et _MOOV en live.
+# PVIT_ACCOUNT_CODE_CARD est facultatif : vide, la carte n'est pas proposée.
+# PVIT_CARD_ACCESS : all (défaut), admin (essai réel) ou none (carte fermée).
 line "Vérification — config de paiement PVit"
-php artisan tinker --execute='$c=config("services.pvit.lab") ? ["account_code"] : ["accounts.AIRTEL_MONEY","accounts.MOOV_MONEY"]; $m=array_filter([...$c,"base_url","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL;' || true
+php artisan tinker --execute='$c=config("services.pvit.lab") ? ["account_code"] : ["accounts.AIRTEL_MONEY","accounts.MOOV_MONEY"]; $m=array_filter([...$c,"base_url","secret_password","url_code_secret","url_code_link","url_code_status","callback_url_code","webhook_token"], fn($k)=>empty(config("services.pvit.".$k))); echo empty($m) ? "    PVit: cles chargees OK" : "    /!\ PVit: cles MANQUANTES en config -> ".implode(", ", $m)." (ajoutez-les au .env PUIS relancez deploy.sh)"; echo PHP_EOL; echo "    PVit: carte bancaire ".(empty(config("services.pvit.accounts.VISA_MASTERCARD")) ? "non proposee (PVIT_ACCOUNT_CODE_CARD vide)" : (["all" => "proposee aux clients", "admin" => "proposee aux administrateurs seulement"][config("services.pvit.card_access")] ?? "fermee (PVIT_CARD_ACCESS)")); echo PHP_EOL;' || true
 
 line "Terminé"
 php artisan --version

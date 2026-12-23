@@ -247,7 +247,7 @@ class QuoteController extends Controller
 
         return $result->ok
             ? redirect()->away($result->link)
-            : back()->with('error', "Le paiement n'a pas pu être lancé, veuillez réessayer plus tard.");
+            : back()->with('error', $result->errorMessage());
     }
 
     public function payment(Quote $quote, PaymentGateway $gateway)
@@ -264,7 +264,7 @@ class QuoteController extends Controller
                 // gateway and the webhook use), never the service price — the two
                 // differ for a quote (flat fee) and used to show 1 000 / bill 50 000.
                 'amount' => \App\Services\PaymentAmountResolver::for('quote', $quote),
-                'operators' => $gateway->operators(),
+                'operators' => $gateway->operators(Auth::user()),
                 'title' => 'Paiement'
             ]
         );
